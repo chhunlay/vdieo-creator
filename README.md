@@ -21,7 +21,7 @@
 - **`ytvc listen`**: whisper word timings + the pauses in each voiceover (`Pack Media/Transcript/`).
 - **`ytvc build`**: from `story.json` writes the next `<title> vN.xml` (never overwrites), with
   - scene cuts snapped to pauses in the voice, slow zooms and pans on every picture,
-  - date pills, name cards and stat cards in the channel style (Inter, cream, dark pill, brick-red bar)
+  - date pills, name cards, stat cards, timed lists, number plates and an end screen in the channel style (Inter, cream, dark pill, brick-red bar)
     as transparent QuickTime Animation clips in `GFX vN/`,
   - music per chapter with fades, sound effects on their words,
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
@@ -35,7 +35,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/pytest            # 33 tests
+.venv/bin/pytest            # 37 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build. The whisper model is read from
@@ -78,7 +78,16 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
   "labels": [
     {"type": "date", "text": "SARAJEVO · 28 JUNE 1914", "chapter": 1, "at": "On a sunny Sunday", "dur": 4},
     {"type": "name", "text": "Gavrilo Princip", "sub": "A 19-year-old student", "chapter": 3, "at": "Princip was", "dur": 4},
-    {"type": "stat", "text": "≈ 9,000,000", "sub": "SOLDIERS KILLED", "chapter": 5, "at": "nine million", "dur": 4}
+    {"type": "stat", "text": "≈ 9,000,000", "sub": "SOLDIERS KILLED", "chapter": 5, "at": "nine million", "dur": 4},
+    {"type": "stat", "kicker": "The Ultimatum", "text": "48 HOURS", "sub": "To accept every demand",
+     "chapter": 4, "at": "Serbia had 48 hours", "dur": 4},
+    {"type": "list", "text": "Declarations of War", "chapter": 4, "at": "exactly one month after", "dur": 35.5,
+     "items": [{"date": "28 JUL", "text": "Austria-Hungary → Serbia", "at": "declared war on Serbia"},
+               {"date": "1 AUG", "text": "Germany → Russia", "at": "Germany declared war on Russia"}]},
+    {"type": "plate", "text": "A III 118", "chapter": 5, "at": "It read", "dur": 9.8,
+     "reveal": "ARMISTICE · 11 · 11 · 18", "reveal_sub": "The day the war would end",
+     "reveal_at": "Some read it as Armistice"},
+    {"type": "end", "dur": 12}
   ],
   "sfx": [{"name": "Brake Squeal", "chapter": 1, "at": "He braked", "level": 0.45, "dur": 2.7}],
   "music": [{"track": "Lightless Dawn", "chapters": [1], "level": 0.08}],
@@ -88,6 +97,11 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 
 - `from` / `at` are words from the voiceover (case and punctuation don't matter). A scene's phrase is searched
   after the previous scene's; a label's or sound's phrase must appear once in its chapter, or add `"nth": 2`.
+- Graphics: `date` (top-left pill), `name` (bottom-left card), `stat` (centre card, optional `kicker` line above),
+  `list` (right-side card whose rows appear on their own phrase, or `"delay"` seconds after the card),
+  `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (end screen over the last `dur`
+  seconds, 5–20 s, default 12; optional `text` and `sub` replace "THANKS FOR WATCHING" / "WATCH NEXT").
+  Place the YouTube end-screen video and subscribe elements over its box and circle in YouTube Studio.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
 
@@ -98,7 +112,7 @@ ytvc/pack.py        check: names, sizes, videos, contact sheet
 ytvc/transcript.py  listen: whisper words + silencedetect pauses
 ytvc/story.py       story.json loader
 ytvc/timeline.py    phrases -> frames, cuts on pauses
-ytvc/gfx.py         date / name / stat graphics (qtrle argb)
+ytvc/gfx.py         date / name / stat / list / plate / end graphics (qtrle argb)
 ytvc/audio.py       music beds, sound lanes, picture motion
 ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
