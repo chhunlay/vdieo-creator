@@ -30,21 +30,8 @@ def cmd_listen(args):
             continue
         print(f"Chapter {n}: transcribing...", flush=True)
         words, silences = transcript.transcribe(f, out, args.model)
-        (out_dir / f"Chapter {n}.txt").write_text(readable(words))
+        (out_dir / f"Chapter {n}.txt").write_text(transcript.readable(words))
         print(f"Chapter {n}: {len(words)} words, {len(silences)} pauses")
-
-
-def readable(words):
-    """One sentence per line with its start time, for writing story.json."""
-    lines, cur = [], []
-    for w in words:
-        cur.append(w)
-        if w.text[-1:] in ".?!":
-            lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
-            cur = []
-    if cur:
-        lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
-    return "\n".join(lines) + "\n"
 
 
 def cmd_build(args):
