@@ -83,8 +83,10 @@ Shared assets live in a library folder (default `~/Documents/Youtube/Library/`, 
 ## Timing rules
 
 - Chapters play back to back (+ `chapter_gap` seconds). 30 fps, frames are integers.
-- A scene cut goes in the **middle of the pause** before its phrase; with no pause (< 0.12 s) it goes on the
-  phrase's first word. Scene 1 of chapter 1 starts at 0. The last scene runs to the end of the voice + `end_hold`.
+- Pauses come from ffmpeg `silencedetect` (-35 dB, ≥ 0.15 s) on the voice, saved with the transcript
+  (whisper's word ends run into the silence, so word gaps alone miss pauses).
+- A scene cut goes in the **middle of the pause** ending closest to its phrase's first word (pause must end
+  between 0.8 s before and 0.3 s after it); with no such pause it goes on the phrase's first word. Scene 1 of chapter 1 starts at 0. The last scene runs to the end of the voice + `end_hold`.
 - Labels and sounds start on the phrase's first word (+ offset).
 - Music: each entry covers its chapters' span, fades in 1.5 s and out 1.5 s, and repeats the track if it is too short.
   Entries alternate between two music tracks so neighbours can overlap.
