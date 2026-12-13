@@ -21,6 +21,7 @@ class Placed:
 @dataclass
 class Layout:
     chapter_start: dict[int, int]
+    chapter_end: dict[int, int]
     voice_end: int
     total: int
     scenes: list[Placed]
@@ -100,6 +101,7 @@ def layout(story, transcripts, chapter_frames):
         t += chapter_frames[n] + frames(story.chapter_gap)
     voice_end = start[numbers[-1]] + chapter_frames[numbers[-1]]
     total = voice_end + frames(story.end_hold)
+    end = {n: start[n] + chapter_frames[n] for n in numbers}
 
     def at(ch, idx, snap):
         words, silences = transcripts[ch]
@@ -145,4 +147,4 @@ def layout(story, transcripts, chapter_frames):
         s = max(0, at(fx.chapter, idx, snap=False) + frames(fx.offset))
         sfx.append(Placed(fx, s, s + frames(fx.dur) if fx.dur else 0))
 
-    return Layout(start, voice_end, total, scenes, labels, sfx)
+    return Layout(start, end, voice_end, total, scenes, labels, sfx)
