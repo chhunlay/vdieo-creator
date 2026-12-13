@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 - 2026-12-13
+
+### Added
+- `ytvc voice`: speaks `script.md` chapter by chapter with **Kokoro**, a free voice that runs on the Mac
+  (commercial use allowed), writes `Chapter N.wav` and transcribes it. Only new or changed chapters are re-made.
+- `script.md`: the narration in chapters (`# Chapter 1: Title`) with optional title, voice and speed.
+- `ytvc draft`: a first `story.json` with one scene per sentence and a `Shot list.txt` saying what each scene
+  must show.
+- `ytvc build --placeholders`: a numbered card with the spoken words stands in for each scene that has no
+  picture yet, so the timing can be reviewed in Premiere before the pictures exist.
+
+### Fixed
+- `ytvc check` no longer stops when the voiceovers were made by `ytvc voice` (already in `Pack Media`).
+
 ## 0.3.0 - 2026-12-13
 
 ### Added

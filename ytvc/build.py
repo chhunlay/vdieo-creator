@@ -91,7 +91,23 @@ def load_chapters(folder, numbers):
     return files, frames, transcripts
 
 
-def build(folder, library=DEFAULT_LIBRARY, log=print):
+def spoken(words, chapter_start, start, end):
+    """The words whose start falls inside [start, end) frames of the timeline."""
+    return " ".join(w.text for w in words if start <= chapter_start + round(w.start * media.FPS) < end)
+
+
+def make_placeholder(pack_dir, p, text, fonts, warnings):
+    """Pack Media/Placeholders/Scene NNN.jpg; an existing one is reused (Premiere may have imported it)."""
+    out_dir = pack_dir / "Placeholders"
+    out_dir.mkdir(exist_ok=True)
+    f = out_dir / f"Scene {p.item.scene:03d}.jpg"
+    if not f.exists():
+        gfx.placeholder(p.item.scene, text, f, fonts)
+    warnings.append(f"Scene {p.item.scene}: no picture yet, using a placeholder card.")
+    return f
+
+
+def build(folder, library=DEFAULT_LIBRARY, log=print, placeholders=False):
     """
     Builds the next version of the timeline and its files; never overwrites an earlier version.
 
@@ -99,6 +115,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print):
     folder (Path): The story folder (holds story.json and "Pack Media").
     library (Path): Shared Music/SFX library.
     log (callable): Progress output.
+    placeholders (bool): Use a numbered placeholder card for a scene that has no picture yet.
 
     Returns:
     tuple[Path, list[str]]: The new XML and warnings for the editor.
@@ -119,7 +136,14 @@ def build(folder, library=DEFAULT_LIBRARY, log=print):
 
     scenes = []
     for p in lay.scenes:
-        f = scene_file(pack_dir, p.item.scene)
+        try:
+            f = scene_file(pack_dir, p.item.scene)
+        except PackError:
+            if not placeholders:
+                raise
+            words = transcripts[p.item.chapter][0]
+            text = spoken(words, lay.chapter_start[p.item.chapter], p.start, p.end)
+            f = make_placeholder(pack_dir, p, text, gfx.ensure_fonts(), warnings)
         info = media.probe(f)
         clip = xmeml.Clip(f"Scene {p.item.scene:03d}", f, p.start, p.end)
         if info["frames"] is None:

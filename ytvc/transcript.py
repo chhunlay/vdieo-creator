@@ -83,3 +83,16 @@ def transcribe(audio, out_json, model=DEFAULT_MODEL):
     silences = parse_silences(log, total)
     save(out_json, words, silences)
     return words, silences
+
+
+def readable(words):
+    """One sentence per line with its start time, for writing story.json."""
+    lines, cur = [], []
+    for w in words:
+        cur.append(w)
+        if w.text[-1:] in ".?!":
+            lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
+            cur = []
+    if cur:
+        lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
+    return "\n".join(lines) + "\n"

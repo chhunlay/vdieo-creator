@@ -1,3 +1,7 @@
+import subprocess
+
+from PIL import Image
+
 from ytvc import pack
 
 
@@ -27,3 +31,13 @@ def test_safe_name_drops_ampersand():
 
 def test_majority_size_wins():
     assert pack.majority_size([(1376, 768), (1376, 768), (1920, 1080)]) == (1376, 768)
+
+
+def test_check_accepts_chapters_made_by_ytvc_voice(tmp_path):
+    out = tmp_path / "Pack Media"
+    out.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "1",
+                    str(out / "Chapter 1.wav")], check=True)
+    Image.new("RGB", (1376, 768), "gray").save(tmp_path / "Scene 1.jpg")
+    assert pack.check(tmp_path) == []
+    assert (out / "Scene 001.jpg").exists()

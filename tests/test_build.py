@@ -2,6 +2,7 @@ import json
 import subprocess
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
+from urllib.parse import unquote
 
 import pytest
 from PIL import Image
@@ -109,3 +110,17 @@ def test_unknown_artist_is_a_warning(story_folder):
     folder, lib = story_folder
     _, warnings = build.build(folder, lib, log=lambda *a: None)
     assert any("Calm" in w and "artist" in w for w in warnings)
+
+
+def test_missing_scene_stops_the_build_unless_placeholders(story_folder):
+    folder, lib = story_folder
+    (folder / "Pack Media" / "Scene 002.jpg").unlink()
+    with pytest.raises(PackError, match="Scene 2"):
+        build.build(folder, lib, log=lambda *a: None)
+    xml, warnings = build.build(folder, lib, log=lambda *a: None, placeholders=True)
+    card = folder / "Pack Media" / "Placeholders" / "Scene 002.jpg"
+    assert card.exists() and Image.open(card).size == (1920, 1080)
+    assert "Scene 2: no picture yet, using a placeholder card." in warnings
+    assert any(unquote(p.text or "").endswith("Placeholders/Scene 002.jpg") for p in ET.parse(xml).getroot().iter("pathurl"))
+    assert build.spoken(transcript.load(folder / "Pack Media" / "Transcript" / "Chapter 1.json")[0], 0, 30, 999) \
+        == "fell into the river."

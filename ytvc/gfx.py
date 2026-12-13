@@ -244,3 +244,28 @@ def render(label, out_mov, frames, fonts, reveals=()):
     p.stdin.close()
     if p.wait():
         raise PackError(f"ffmpeg could not write {Path(out_mov).name}: {p.stderr.read().decode()[-200:]}")
+
+
+def placeholder(number, text, out, fonts):
+    """
+    A stand-in picture for a scene that has no picture or animation yet: its number and what it must show.
+
+    Parameters:
+    number (int): The scene number.
+    text (str): The words spoken over the scene.
+    out (Path): The JPG to write.
+    fonts (dict): From ensure_fonts().
+    """
+    import textwrap
+    im = Image.new("RGB", (W, H), (34, 32, 31))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 14), fill=RED)
+    _centred(d, 300, f"SCENE {number}", _font(fonts["Bold"], 96), tracking=6)
+    d.rectangle((900, 430, 1020, 436), fill=RED)
+    body = _font(fonts["Regular"], 40)
+    lines = textwrap.wrap(text, 62)[:5]
+    for i, line in enumerate(lines):
+        _centred(d, 490 + i * 58, line, body)
+    _centred(d, 900, "PLACEHOLDER  ·  PICTURE OR ANIMATION NOT MADE YET", _font(fonts["SemiBold"], 24),
+             tracking=3, fill=(150, 140, 125))
+    im.save(out, quality=92)
