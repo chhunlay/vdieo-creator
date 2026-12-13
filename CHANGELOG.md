@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 - 2026-12-13
+
+### Fixed
+- `ytvc voice` no longer replaces a voiceover that earlier timelines use: a changed voice, speed or text is
+  saved as the next take (`Chapter 1 - take 2.wav`) and new builds use the newest take.
+
 ## 0.5.0 - 2026-12-13
 
 ### Changed

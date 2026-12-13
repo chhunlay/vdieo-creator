@@ -76,6 +76,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
    Next paragraph (a short pause is left between paragraphs) ...
    ```
 2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
+   Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
 4. `ytvc build --placeholders "<folder>"` to review the timing in Premiere before the pictures exist.
 5. Save the pictures or animations as `Scene 1.jpg`, `Scene 7.mp4` ... in the folder, `ytvc check`, build again.

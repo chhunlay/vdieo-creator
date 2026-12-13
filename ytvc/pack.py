@@ -18,6 +18,36 @@ def scene_number(name):
     return int(m.group(1)) if m else None
 
 
+VOICE_EXT = (".mp3", ".wav", ".m4a", ".aif", ".aiff")
+
+
+def voice_take(name, n):
+    """Take number of a chapter voiceover file: "Chapter 1.wav" is take 1, "Chapter 1 - take 3.wav" take 3."""
+    m = re.fullmatch(rf"Chapter {n}(?: - take (\d+))?(\.\w+)", name)
+    if not m or m.group(2).lower() not in VOICE_EXT:
+        return None
+    return int(m.group(1) or 1)
+
+
+def voice_file(pack_dir, n):
+    """
+    The newest voiceover of chapter n in Pack Media, or None.
+
+    A re-made voice never replaces a file Premiere may have imported: it is saved as the next take, and the
+    build uses the newest one.
+
+    Parameters:
+    pack_dir (Path): The "Pack Media" folder.
+    n (int): The chapter number.
+
+    Returns:
+    Path | None: The newest take.
+    """
+    takes = [(voice_take(f.name, n), f) for f in Path(pack_dir).glob(f"Chapter {n}*")]
+    takes = [t for t in takes if t[0]]
+    return max(takes)[1] if takes else None
+
+
 def chapter_number(name):
     m = re.match(r"chapter\s*0*(\d+)\.(mp3|wav|m4a)$", Path(name).name, re.I)
     return int(m.group(1)) if m else None
