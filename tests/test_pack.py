@@ -41,3 +41,11 @@ def test_check_accepts_chapters_made_by_ytvc_voice(tmp_path):
     Image.new("RGB", (1376, 768), "gray").save(tmp_path / "Scene 1.jpg")
     assert pack.check(tmp_path) == []
     assert (out / "Scene 001.jpg").exists()
+
+
+def test_voice_file_picks_the_newest_take(tmp_path):
+    for name in ("Chapter 1.mp3", "Chapter 1 - take 2.wav", "Chapter 1 - take 10.wav", "Chapter 12.wav", "Chapter 1 - notes.txt"):
+        (tmp_path / name).write_bytes(b"x")
+    assert pack.voice_file(tmp_path, 1).name == "Chapter 1 - take 10.wav"
+    assert pack.voice_file(tmp_path, 12).name == "Chapter 12.wav"
+    assert pack.voice_file(tmp_path, 3) is None
