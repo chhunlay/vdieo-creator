@@ -9,6 +9,7 @@ from .timeline import find_phrase
 
 START_WORDS = 4
 CHAPTER_GAP = 1.0
+END_HOLD = 4                  # seconds after the voice; no end screen unless story.json adds one
 
 
 def sentences(words):
@@ -55,7 +56,7 @@ def _clock(sec):
 
 def draft(folder, log=print):
     """
-    Writes story.json (one scene per sentence, chapter titles, an end screen) and "Shot list.txt".
+    Writes story.json (one scene per sentence and the chapter titles, no end screen) and "Shot list.txt".
 
     Parameters:
     folder (Path): The story folder with script.md and transcribed chapter voiceovers.
@@ -97,9 +98,9 @@ def draft(folder, log=print):
         "title": sc.title,
         "chapters": [{"n": ch.n, "title": ch.title} for ch in sc.chapters],
         "chapter_gap": CHAPTER_GAP,
-        "end_hold": 14,
+        "end_hold": END_HOLD,
         "scenes": scenes,
-        "labels": [{"type": "end", "dur": 12}],
+        "labels": [],
         "sfx": [],
         "music": [],
         "changes": [f"First cut: {n} scenes, one per sentence"],
