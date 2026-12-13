@@ -78,3 +78,24 @@ def test_label_with_repeated_phrase_needs_nth(tmp_path):
 def test_story_rejects_unknown_label_type(tmp_path):
     with pytest.raises(PackError, match="label type"):
         make_story(tmp_path, labels=[{"type": "banner", "text": "X", "chapter": 1, "at": "x"}])
+
+
+def test_list_rows_appear_on_their_phrases_and_end_screen_sits_at_the_end(tmp_path):
+    st = make_story(tmp_path, end_hold=12, labels=[
+        {"type": "list", "text": "DECLARATIONS", "chapter": 1, "at": "turned left", "dur": 4,
+         "items": [{"date": "1", "text": "A", "at": "stopped dead"}, {"date": "2", "text": "B", "delay": 3}]},
+        {"type": "plate", "text": "A 118", "chapter": 1, "at": "dead", "dur": 3, "reveal": "END",
+         "reveal_at": "move"},
+        {"type": "end", "dur": 10}])
+    lay = timeline.layout(st, {1: (CH1, []), 2: ([], [])}, {1: 180, 2: 30})
+    lst, plate, end = lay.labels
+    assert (lst.start, lst.reveals) == (30, [105 - 30, 90])
+    assert plate.reveals == [150 - 120]
+    assert (end.start, end.end) == (lay.total - 300, lay.total)
+
+
+def test_list_row_outside_the_graphic_is_an_error(tmp_path):
+    st = make_story(tmp_path, labels=[{"type": "list", "text": "L", "chapter": 1, "at": "turned left", "dur": 1,
+                                       "items": [{"text": "late", "at": "move"}]}])
+    with pytest.raises(PackError, match="outside"):
+        timeline.layout(st, {1: (CH1, []), 2: ([], [])}, {1: 180, 2: 30})

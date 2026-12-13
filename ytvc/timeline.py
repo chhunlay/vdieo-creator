@@ -1,5 +1,5 @@
 """Turns story.json phrases into frame times: cuts snapped to pauses in the voice."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import PackError
 from .media import FPS
@@ -16,6 +16,7 @@ class Placed:
     start: int
     end: int
     motion: str | None = None
+    reveals: list[int] = field(default_factory=list)   # frames after start where later parts appear
 
 
 @dataclass
@@ -137,9 +138,26 @@ def layout(story, transcripts, chapter_frames):
 
     labels = []
     for lb in story.labels:
-        idx = find_unique(chapter(lb.chapter, lb.text), lb.at, lb.nth, f"Label \"{lb.text}\"")
-        s = at(lb.chapter, idx, snap=False) + frames(lb.offset)
-        labels.append(Placed(lb, s, s + frames(lb.dur)))
+        what = f"Label \"{lb.text}\""
+        if lb.type == "end":
+            labels.append(Placed(lb, max(0, total - frames(lb.dur)), total))
+            continue
+        words = chapter(lb.chapter, lb.text)
+        s = at(lb.chapter, find_unique(words, lb.at, lb.nth, what), snap=False) + frames(lb.offset)
+        p = Placed(lb, s, s + frames(lb.dur))
+        later = [(it.get("at"), it.get("delay"), it.get("text")) for it in lb.items]
+        if lb.reveal:
+            later.append((lb.reveal_at, None, lb.reveal))
+        for phrase, delay, text in later:
+            if phrase:
+                r = at(lb.chapter, find_unique(words, phrase, None, f"{what} part \"{text}\""), snap=False) - s
+            else:
+                r = frames(delay or 0)
+            if not 0 <= r < p.end - s:
+                raise PackError(f"{what}: \"{text}\" would appear outside the graphic's {lb.dur:g} s; "
+                                "make \"dur\" longer or check its phrase.")
+            p.reveals.append(r)
+        labels.append(p)
 
     sfx = []
     for fx in story.sfx:

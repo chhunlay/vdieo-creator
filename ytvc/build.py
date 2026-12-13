@@ -11,6 +11,8 @@ from .timeline import layout as make_layout
 
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aif", ".aiff")
 DEFAULT_LIBRARY = Path.home() / "Documents/Youtube/Library"
+# graphics that share a track (and a K01, K02 ... number): V2 dates, V3 names, V4 specials, V5 end screen
+GFX_GROUP = {"date": "date", "name": "name", "stat": "special", "list": "special", "plate": "special", "end": "end"}
 
 
 def find_asset(pack_dir, library, kind, name):
@@ -136,17 +138,18 @@ def build(folder, library=DEFAULT_LIBRARY, log=print):
         fonts = gfx.ensure_fonts()
         count = defaultdict(int)
         for p in lay.labels:
-            count[p.item.type] += 1
-            out = gfx_dir / gfx.file_name(p.item, count[p.item.type])
-            gfx.render(p.item, out, p.end - p.start, fonts)
-            by_type[p.item.type].append(xmeml.Clip(out.stem, out, p.start, p.end))
+            group = GFX_GROUP[p.item.type]
+            count[group] += 1
+            out = gfx_dir / gfx.file_name(p.item, count[group])
+            gfx.render(p.item, out, p.end - p.start, fonts, p.reveals)
+            by_type[group].append(xmeml.Clip(out.stem, out, p.start, p.end))
         log(f"Rendered {len(lay.labels)} graphics into {gfx_dir.name}")
 
     voice = [xmeml.Clip(f"Chapter {c}", files[c], lay.chapter_start[c], lay.chapter_end[c]) for c in sorted(files)]
     music = audio.music_clips(st, lay, lambda name: find_asset(pack_dir, library, "Music", name))
     sfx = audio.sfx_clips(lay, lambda name: find_asset(pack_dir, library, "SFX", name))
 
-    video_tracks = [scenes] + [lane for t in ("date", "name", "stat") for lane in audio.lanes(by_type[t])]
+    video_tracks = [scenes] + [lane for g in ("date", "name", "special", "end") for lane in audio.lanes(by_type[g])]
     audio_tracks = [voice] + [lane for lane in music if lane] + audio.lanes(sfx)
     xml = xmeml.write(folder / f"{seq}.xml", seq, lay.total, video_tracks, audio_tracks)
 

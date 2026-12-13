@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - 2026-12-13
+
+### Added
+- Special graphics in the WWI style: `list` (rows appear as the voice names them), `plate` (number plate with a
+  second line revealed on its phrase), `end` (end screen with Watch Next box, channel circle and Subscribe button,
+  over the last 5–20 s) and a `kicker` line for `stat` cards ("THE ULTIMATUM / 48 HOURS").
+- Specials share their own video track (K01, K02 ...), the end screen gets the top track (`GFX 99 - End Screen`).
+
+### Changed
+- Graphics render faster: identical held frames are encoded once.
+
 ## 0.2.0 - 2026-12-13
 
 ### Added

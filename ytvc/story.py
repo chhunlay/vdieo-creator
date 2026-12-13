@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .errors import PackError
 
-LABEL_TYPES = ("date", "name", "stat")
+LABEL_TYPES = ("date", "name", "stat", "list", "plate", "end")
 MOTIONS = ("zoom_in", "pan_right", "zoom_out", "pan_left", "still")
 
 
@@ -26,13 +26,18 @@ class SceneRef:
 @dataclass
 class Label:
     type: str
-    text: str
-    chapter: int
-    at: str
+    text: str = ""
+    chapter: int | None = None       # not used by "end" (it sits at the very end)
+    at: str | None = None
     sub: str = ""
     dur: float = 4.0
     offset: float = 0.0
     nth: int | None = None
+    kicker: str = ""                 # stat: small line above the big text
+    items: list = field(default_factory=list)   # list: [{"date", "text", "at" | "delay"}]
+    reveal: str = ""                 # plate: second line that appears later
+    reveal_sub: str = ""
+    reveal_at: str | None = None
 
 
 @dataclass
@@ -118,6 +123,19 @@ def load(path):
     for lb in st.labels:
         if lb.type not in LABEL_TYPES:
             raise PackError(f"Unknown label type \"{lb.type}\" for \"{lb.text}\" (use {', '.join(LABEL_TYPES)}).")
+        if lb.type == "end":
+            lb.text = lb.text or "THANKS FOR WATCHING"
+            lb.dur = lb.dur if lb.dur != 4.0 else 12.0
+            if not 5 <= lb.dur <= 20:
+                raise PackError("End screen \"dur\" must be 5-20 s (YouTube's end screen limits).")
+            continue
+        if lb.chapter is None or not lb.at:
+            raise PackError(f"Label \"{lb.text}\" needs \"chapter\" and \"at\".")
+        if lb.type == "list" and not lb.items:
+            raise PackError(f"List \"{lb.text}\" needs \"items\".")
+        for it in lb.items:
+            if not isinstance(it, dict) or "text" not in it:
+                raise PackError(f"List \"{lb.text}\": every item needs \"text\" (and \"date\", \"at\" or \"delay\").")
     for sc in st.scenes:
         if sc.motion and sc.motion not in MOTIONS:
             raise PackError(f"Scene {sc.scene}: unknown motion \"{sc.motion}\" (use {', '.join(MOTIONS)}).")
