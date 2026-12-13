@@ -73,9 +73,9 @@ def sfx_clips(layout, find):
     return clips
 
 
-def motion(kind, width, height):
+def motion(kind, width, height, cover=COVER):
     """Basic Motion values (Premiere scale %, centre offset) for one picture so it covers 1920x1080 and moves."""
-    base = max(1920 / width, 1080 / height) * 100 * COVER
+    base = max(1920 / width, 1080 / height) * 100 * cover
     if kind == "zoom_in":
         return {"scale": (base, base * ZOOM), "center": ((0, 0), (0, 0))}
     if kind == "zoom_out":
