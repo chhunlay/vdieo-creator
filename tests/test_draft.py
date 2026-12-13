@@ -38,7 +38,7 @@ def test_one_scene_per_sentence_and_shot_list(tmp_path):
     assert d["chapters"] == [{"n": 1, "title": "Title 1"}, {"n": 2, "title": "Title 2"}]
     assert [(s["scene"], s["chapter"], s["from"]) for s in d["scenes"]] == [
         (1, 1, "start"), (2, 1, "They needed the nectar"), (3, 2, "start"), (4, 2, "It was dangerous.")]
-    assert d["labels"] == [{"type": "end", "dur": 12}]
+    assert d["labels"] == [] and d["end_hold"] == draft.END_HOLD          # no end screen by default
     shots = (folder / "Shot list.txt").read_text().splitlines()
     assert shots[2] == "Scene 001  (ch.1, 0:00)  The gods grew weak and tired."
     assert shots[5] == "Scene 004  (ch.2, 0:24)  It was dangerous."       # 20 s chapter + 1 s gap + 3.5 s
