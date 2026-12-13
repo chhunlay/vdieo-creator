@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import media, script as script_mod, transcript
 from .errors import PackError
-from .pack import PACK
+from .pack import PACK, voice_file
 from .timeline import find_phrase
 
 START_WORDS = 4
@@ -77,8 +77,7 @@ def draft(folder, log=print):
     scenes, shots, n, t0 = [], [], 0, 0.0
     for ch in sc.chapters:
         tj = pack_dir / "Transcript" / f"Chapter {ch.n}.json"
-        audio = next((p for p in (pack_dir / f"Chapter {ch.n}{e}" for e in (".wav", ".mp3", ".m4a")) if p.exists()),
-                     None)
+        audio = voice_file(pack_dir, ch.n)
         if not audio or not tj.exists():
             raise PackError(f"Chapter {ch.n}: no voiceover or transcript yet (run `ytvc voice`).")
         words, _ = transcript.load(tj)
