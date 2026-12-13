@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-13
+
+### Changed
+- New clean cinematic graphics: white text with a soft shadow and gold accents instead of dark pills and cards.
+  A soft blurred glow behind the text keeps it readable on light pictures; stat cards gently darken the picture.
+  The number plate keeps its plate look, with the new style for its reveal line.
+- `ytvc draft` no longer adds an end screen, and the video ends 4 s after the voice (was 14 s).
+  An end screen can still be added with `{"type": "end"}` in story.json.
+
 ## 0.4.0 - 2026-12-13
 
 ### Added
