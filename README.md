@@ -1,0 +1,98 @@
+<div align="center">
+
+# YouTube Video Creator
+
+**Turns a stickman story pack (chapter voiceovers + scene pictures) into a ready-to-import Premiere Pro timeline.**
+
+[![Version](https://img.shields.io/badge/version-0.1.0-blue)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FFmpeg](https://img.shields.io/badge/FFmpeg-8.0-007808?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
+[![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2024-9999FF?logo=adobepremierepro&logoColor=white)](https://www.adobe.com/products/premiere.html)
+
+[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Changelog](CHANGELOG.md)
+
+</div>
+
+## Features
+
+- **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
+  gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
+  covers, and writes a numbered **contact sheet** for the visual check.
+- **`ytvc listen`**: whisper word timings + the pauses in each voiceover (`Pack Media/Transcript/`).
+- **`ytvc build`**: from `story.json` writes the next `<title> vN.xml` (never overwrites), with
+  - scene cuts snapped to pauses in the voice, slow zooms and pans on every picture,
+  - date pills, name cards and stat cards in the channel style (Inter, cream, dark pill, brick-red bar)
+    as transparent QuickTime Animation clips in `GFX vN/`,
+  - music per chapter with fades, sound effects on their words,
+  - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
+    with chapter timestamps.
+- **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
+
+Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s of the hand-finished v2, in 10 s.
+
+## Setup
+
+```bash
+brew install ffmpeg whisper-cpp
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/pytest            # 31 tests
+```
+
+The Inter font downloads into `fonts/` on the first build. The whisper model is read from
+`~/Library/Application Support/ClaudeUpdater/models/ggml-large-v3-turbo.bin` (`--model` to change).
+Shared music and sound effects live in `~/Documents/Youtube/Library/Music` and `.../SFX` (`--library` to change);
+the ones a video uses are copied into its `Pack Media/`.
+
+## Making a video
+
+1. Save the pack in a story folder, e.g. `~/Documents/Youtube/05. <Story>/`.
+2. `ytvc check "<folder>"`: Claude looks at `Pack Media/Contact sheet.jpg` for bad pictures.
+3. `ytvc listen "<folder>"`: Claude reads `Pack Media/Transcript/Chapter N.txt`.
+4. Claude writes `<folder>/story.json`, then `ytvc build "<folder>"`.
+5. In Premiere: *Window → Extensions → Claude Updater*, choose the story folder, tick the new version, **Load latest**.
+6. Feedback: add markers, click **Send feedback**, then `ytvc feedback "<folder>"`; Claude edits `story.json`,
+   writes the `changes` list and builds again (v2, v3 ...).
+
+## story.json
+
+```json
+{
+  "title": "The Wrong Turn That Started WWI",
+  "chapters": [{"n": 1, "title": "One Wrong Turn"}],
+  "chapter_gap": 1.0,
+  "end_hold": 14,
+  "scenes": [
+    {"scene": 1, "chapter": 1, "from": "start"},
+    {"scene": 2, "chapter": 1, "from": "a driver in a strange", "motion": "pan_right"}
+  ],
+  "labels": [
+    {"type": "date", "text": "SARAJEVO · 28 JUNE 1914", "chapter": 1, "at": "On a sunny Sunday", "dur": 4},
+    {"type": "name", "text": "Gavrilo Princip", "sub": "A 19-year-old student", "chapter": 3, "at": "Princip was", "dur": 4},
+    {"type": "stat", "text": "≈ 9,000,000", "sub": "SOLDIERS KILLED", "chapter": 5, "at": "nine million", "dur": 4}
+  ],
+  "sfx": [{"name": "Brake Squeal", "chapter": 1, "at": "He braked", "level": 0.45, "dur": 2.7}],
+  "music": [{"track": "Lightless Dawn", "chapters": [1], "level": 0.08}],
+  "changes": ["First cut: 83 scenes synced to the 5 voiceovers"]
+}
+```
+
+- `from` / `at` are words from the voiceover (case and punctuation don't matter). A scene's phrase is searched
+  after the previous scene's; a label's or sound's phrase must appear once in its chapter, or add `"nth": 2`.
+- `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
+- Reuse a picture as a stand-in by listing its scene number again.
+
+## Project layout
+
+```
+ytvc/pack.py        check: names, sizes, videos, contact sheet
+ytvc/transcript.py  listen: whisper words + silencedetect pauses
+ytvc/story.py       story.json loader
+ytvc/timeline.py    phrases -> frames, cuts on pauses
+ytvc/gfx.py         date / name / stat graphics (qtrle argb)
+ytvc/audio.py       music beds, sound lanes, picture motion
+ytvc/xmeml.py       FCP7 XML writer
+ytvc/outputs.py     changes, captions, description, credits, version number
+ytvc/feedback.py    Claude Updater panel feedback
+ytvc/build.py       build command
+docs/superpowers/   design spec and implementation plan
+```
