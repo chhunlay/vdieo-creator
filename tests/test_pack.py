@@ -1,0 +1,29 @@
+from ytvc import pack
+
+
+def test_scene_number_from_generator_names():
+    assert pack.scene_number("Scene_02_-_Option_1:_20261024225725.jpg") == 2
+    assert pack.scene_number("Scene_31_–_Young_man_20261024225725.jpg") == 31
+    assert pack.scene_number("Scene 083b.jpg") == 83
+    assert pack.scene_number("Driver_turning_steering_wheel_2026.mp4") is None
+
+
+def test_reference_files_are_never_scenes():
+    assert pack.is_reference("Character_reference_sheet_illust…_20261024225725.jpg")
+    assert pack.is_reference("Reference_Sheet_–_Main_Characters_2026.jpg")
+    assert pack.is_reference("Cover_–_The_man_who_2026.jpg")
+    assert not pack.is_reference("Scene_04_–_Exchanging_the_2026.jpg")
+
+
+def test_chapter_number_with_or_without_space():
+    assert pack.chapter_number("Chapter1.mp3") == 1
+    assert pack.chapter_number("Chapter 5.mp3") == 5
+    assert pack.chapter_number("Forest Lullabye.mp3") is None
+
+
+def test_safe_name_drops_ampersand():
+    assert pack.safe_name("Salt & Pepper") == "Salt and Pepper"
+
+
+def test_majority_size_wins():
+    assert pack.majority_size([(1376, 768), (1376, 768), (1920, 1080)]) == (1376, 768)
