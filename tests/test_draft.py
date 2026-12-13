@@ -24,11 +24,6 @@ def make_folder(tmp_path, chapters):
     return tmp_path
 
 
-def test_sentences_split_on_end_punctuation():
-    ws = words_of('He ran. "Stop!" she said? Fine')
-    assert draft.sentences(ws) == [(0, 2), (2, 3), (3, 5), (5, 6)]
-
-
 def test_one_scene_per_sentence_and_shot_list(tmp_path):
     folder = make_folder(tmp_path, {1: "The gods grew weak and tired. They needed the nectar of life.",
                                     2: "So they made a deal with demons. It was dangerous."})
@@ -70,3 +65,18 @@ def test_refuses_to_overwrite_story_json(tmp_path):
     (folder / "story.json").write_text("{}")
     with pytest.raises(PackError, match="already exists"):
         draft.draft(folder, log=lambda *a: None)
+
+
+def test_align_without_punctuation_and_with_numbers_written_differently():
+    sents = ["You hand over one thousand dollars.", "The bank lends it out.", "It earns seven percent."]
+    ws = words_of("you hand over $1,000 the bank lends it out it earns 7%")
+    assert draft.align(sents, ws) == [(0, 0), (1, 4), (2, 9)]
+
+
+def test_draft_uses_script_sentences_when_the_transcript_has_no_punctuation(tmp_path):
+    folder = make_folder(tmp_path, {1: "first part of it second part here third part now"})
+    (folder / "script.md").write_text("# Chapter 1: A\nFirst part of it. Second part here. Third part now.\n")
+    d = json.loads(draft.draft(folder, log=lambda *a: None).read_text())
+    assert [s["from"] for s in d["scenes"]] == ["start", "second part here third", "third part now"]
+    shots = (folder / "Shot list.txt").read_text().splitlines()
+    assert shots[3] == "Scene 002  (ch.1, 0:02)  Second part here."
