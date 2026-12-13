@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import media, script as script_mod, transcript
 from .errors import PackError
-from .pack import PACK
+from .pack import PACK, voice_file, voice_take
 
 PARAGRAPH_GAP = 0.45            # seconds of silence between paragraphs
 MODEL_DIR = Path.home() / "Library/Application Support/ytvc/kokoro"
@@ -64,7 +64,9 @@ def _write_wav(samples, rate, path):
 
 def make(folder, engine=None, force=False, listen=True, log=print):
     """
-    Speaks every script chapter that has no voiceover yet (or whose text changed) and transcribes it.
+    Speaks every script chapter that has no voiceover yet (or whose text, voice or speed changed) and transcribes it.
+
+    A changed chapter is saved as the next take ("Chapter 1 - take 2.wav"); earlier takes are never replaced.
 
     Parameters:
     folder (Path): The story folder with script.md.
@@ -83,10 +85,10 @@ def make(folder, engine=None, force=False, listen=True, log=print):
     (pack_dir / "Script").mkdir(parents=True, exist_ok=True)
     made = []
     for ch in sc.chapters:
-        wav = pack_dir / f"Chapter {ch.n}.wav"
+        current = voice_file(pack_dir, ch.n)
         sig_file = pack_dir / "Script" / f"Chapter {ch.n}.txt"
         sig = _signature(ch, sc)
-        if wav.exists() and not force and sig_file.exists() and sig_file.read_text() == sig:
+        if current and not force and sig_file.exists() and sig_file.read_text() == sig:
             log(f"Chapter {ch.n}: voiceover is up to date")
             continue
         engine = engine or KokoroEngine()
@@ -95,6 +97,9 @@ def make(folder, engine=None, force=False, listen=True, log=print):
         for para in ch.paragraphs:
             samples, rate = engine.speak(para, sc.voice, sc.speed)
             parts += [np.asarray(samples, dtype="float32"), np.zeros(int(rate * PARAGRAPH_GAP), dtype="float32")]
+        # never replace a voiceover Premiere may have imported: a new voice is the next take
+        wav = pack_dir / (f"Chapter {ch.n} - take {voice_take(current.name, ch.n) + 1}.wav" if current
+                          else f"Chapter {ch.n}.wav")
         _write_wav(np.concatenate(parts[:-1]), rate, wav)
         sig_file.write_text(sig)
         made.append(ch.n)
@@ -105,6 +110,6 @@ def make(folder, engine=None, force=False, listen=True, log=print):
         out_dir.mkdir(exist_ok=True)
         for n in made:
             log(f"Chapter {n}: transcribing...")
-            words, _ = transcript.transcribe(pack_dir / f"Chapter {n}.wav", out_dir / f"Chapter {n}.json")
+            words, _ = transcript.transcribe(voice_file(pack_dir, n), out_dir / f"Chapter {n}.json")
             (out_dir / f"Chapter {n}.txt").write_text(transcript.readable(words))
     return made

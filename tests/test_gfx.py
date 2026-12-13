@@ -68,3 +68,10 @@ def test_plate_reveal_and_end_screen(fonts):
     end = gfx.render_frame(special("end", "THANKS FOR WATCHING"), 100, 360, fonts)
     assert end.getpixel((5, 5))[3] == 150 and end.getpixel((1310, 840))[:3] == gfx.RED
     assert gfx.file_name(special("end", "THANKS FOR WATCHING"), 1) == "GFX 99 - End Screen.mov"
+
+
+def test_list_with_a_long_title_keeps_a_margin(fonts):
+    lb = special("list", "Make your money work for you", items=[{"text": "Pay your card bill in full"}])
+    im = gfx.render_frame(lb, 100, 300, fonts, reveals=[10])
+    gold_x = [x for x in range(1000, 1920) for y in range(470, 520, 4) if im.getpixel((x, y))[:3] == gfx.GOLD]
+    assert gold_x and max(gold_x) <= 1920 - 60    # the title keeps a margin from the right edge

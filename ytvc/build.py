@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import audio, gfx, media, outputs, story as story_mod, transcript, xmeml
 from .errors import PackError
-from .pack import PACK, safe_name
+from .pack import PACK, safe_name, voice_file
 from .timeline import layout as make_layout
 
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aif", ".aiff")
@@ -81,7 +81,7 @@ def load_chapters(folder, numbers):
     pack_dir = folder / PACK
     files, frames, transcripts = {}, {}, {}
     for n in numbers:
-        f = next((pack_dir / f"Chapter {n}{e}" for e in AUDIO_EXT if (pack_dir / f"Chapter {n}{e}").exists()), None)
+        f = voice_file(pack_dir, n)
         if not f:
             raise PackError(f"Chapter {n}: no voiceover in {PACK} (run `ytvc check`).")
         tj = pack_dir / "Transcript" / f"Chapter {n}.json"

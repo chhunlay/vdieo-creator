@@ -149,7 +149,8 @@ def _layers(label, fonts):
         top = 540 - h // 2
         date_w = max([_width(str(r.get("date", "")), date_f) for r in rows] + [0])
         text_x = 1236 + (date_w + 48 if date_w else 0)
-        right = max(1840, int(text_x + max(_width(r["text"], text_f) for r in rows) + 60))
+        right = max(1840, int(text_x + max(_width(r["text"], text_f) for r in rows) + 60),
+                    int(1236 + _width(label.text.upper(), title, 5) + 60))
         shift = min(1200, 1840 - (right - 1200)) - 1200
         shade = _scrim((1180 + shift, top, right + shift + 20, top + h), 150)
         d.rectangle((1206 + shift, top + 30, 1211 + shift, top + h - 30), fill=GOLD + (255,))

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 - 2026-12-13
+
+### Fixed
+- `ytvc draft` finds each sentence of the script in the voiceover instead of relying on the transcript's
+  punctuation, so a chapter the transcriber wrote without any full stops no longer becomes one long scene,
+  and numbers spoken as words ("one thousand dollars" heard as "$1,000") still line up.
+- A list graphic with a long title keeps a margin from the right edge.
+
+## 0.5.1 - 2026-12-13
+
+### Fixed
+- `ytvc voice` no longer replaces a voiceover that earlier timelines use: a changed voice, speed or text is
+  saved as the next take (`Chapter 1 - take 2.wav`) and new builds use the newest take.
+
 ## 0.5.0 - 2026-12-13
 
 ### Changed

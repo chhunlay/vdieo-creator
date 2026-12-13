@@ -1,10 +1,12 @@
 """`ytvc draft`: a first story.json (one scene per sentence) and a shot list, from the script and transcripts."""
 import json
+import re
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from . import media, script as script_mod, transcript
 from .errors import PackError
-from .pack import PACK
+from .pack import PACK, voice_file
 from .timeline import find_phrase
 
 START_WORDS = 4
@@ -12,15 +14,49 @@ CHAPTER_GAP = 1.0
 END_HOLD = 4                  # seconds after the voice; no end screen unless story.json adds one
 
 
-def sentences(words):
-    """Word-index ranges [start, end) of each sentence (ends on . ? or !)."""
-    out, first = [], 0
+def script_sentences(chapter):
+    """The chapter's sentences as written in script.md."""
+    return [x for p in chapter.paragraphs for x in re.split(r"(?<=[.?!])\s+", p) if x.strip()]
+
+
+def align(sentence_texts, words):
+    """
+    Word index where each script sentence starts in the voiceover, found without relying on punctuation.
+
+    The script and the transcript are matched word by word (difflib), so words the transcriber writes differently
+    ("one thousand dollars" heard as "$1,000") or a transcript without any punctuation still line up. Sentences
+    that can't be placed after the previous one are merged into it (left out of the result).
+
+    Parameters:
+    sentence_texts (list[str]): The script sentences, in order.
+    words (list[Word]): The chapter's transcript.
+
+    Returns:
+    list[tuple[int, int]]: (sentence number, first word index) for each placed sentence; the first is (0, 0).
+    """
+    a, starts = [], []
+    for text in sentence_texts:
+        starts.append(len(a))
+        a += transcript.normalize(text).split()
+    b, owner = [], []
     for i, w in enumerate(words):
-        if w.text.rstrip("\"'”’)")[-1:] in ".?!":
-            out.append((first, i + 1))
-            first = i + 1
-    if first < len(words):
-        out.append((first, len(words)))
+        for tok in transcript.normalize(w.text).split():
+            b.append(tok)
+            owner.append(i)
+    blocks = [m for m in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks() if m.size]
+    out, last = [(0, 0)], 0
+    for k, s in enumerate(starts[1:], 1):
+        hit = next((m for m in blocks if m.a <= s < m.a + m.size), None)
+        if hit:
+            idx = owner[hit.b + s - hit.a]
+        else:
+            nxt = next((m for m in blocks if m.a > s), None)
+            if not nxt:
+                continue
+            idx = owner[max(0, nxt.b - (nxt.a - s))]
+        if idx > last:
+            out.append((k, idx))
+            last = idx
     return out
 
 
@@ -77,21 +113,23 @@ def draft(folder, log=print):
     scenes, shots, n, t0 = [], [], 0, 0.0
     for ch in sc.chapters:
         tj = pack_dir / "Transcript" / f"Chapter {ch.n}.json"
-        audio = next((p for p in (pack_dir / f"Chapter {ch.n}{e}" for e in (".wav", ".mp3", ".m4a")) if p.exists()),
-                     None)
+        audio = voice_file(pack_dir, ch.n)
         if not audio or not tj.exists():
             raise PackError(f"Chapter {ch.n}: no voiceover or transcript yet (run `ytvc voice`).")
         words, _ = transcript.load(tj)
+        texts = script_sentences(ch)
+        placed = align(texts, words)
         after = 0
-        for k, (first, end) in enumerate(sentences(words)):
+        for j, (k, first) in enumerate(placed):
             n += 1
-            if k == 0:
+            if j == 0:
                 phrase = "start"
             else:
                 phrase = scene_phrase(words, first, after)
                 after = first + 1
             scenes.append({"scene": n, "chapter": ch.n, "from": phrase})
-            text = " ".join(w.text for w in words[first:end])
+            upto = placed[j + 1][0] if j + 1 < len(placed) else len(texts)
+            text = " ".join(texts[k:upto])
             shots.append(f"Scene {n:03d}  (ch.{ch.n}, {_clock(t0 + words[first].start)})  {text}")
         t0 += media.probe(audio)["frames"] / media.FPS + CHAPTER_GAP
     story = {
