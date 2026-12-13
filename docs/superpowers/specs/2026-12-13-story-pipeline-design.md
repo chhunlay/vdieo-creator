@@ -108,7 +108,7 @@ that imports. Written to a new `GFX vN/` each build.
 - V1 scenes, V2 date pills, V3 name cards, V4 stat cards; A1 voice, A2–A3 music, A4+ sounds.
 - Every `<file>` fully described at its first use (path, duration, size or sample rate/channels exactly as probed),
   then referenced by id. Clip ends clamped to the media length. Stills use the scene's own size.
-- Pictures get Basic Motion: scale to cover 1920x1080 ×1.06, keyframed zoom (×1.00→×1.08) or pan (±0.025 centre).
+- Pictures get Basic Motion: scale to cover 1920x1080 ×1.10 (as in WWI v2: 154.688 for 1376x768), keyframed zoom (×1.00→×1.08) or pan (±0.025 centre).
 - Levels: voice 1.0, music per entry with fades, sounds per entry.
 - Sequence name = file name `<title> vN`; N = one more than the highest existing version. Never overwrite.
 
