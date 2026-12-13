@@ -23,7 +23,8 @@
 - **`ytvc listen`**: whisper word timings + the pauses in each voiceover (`Pack Media/Transcript/`).
 - **`ytvc build`**: from `story.json` writes the next `<title> vN.xml` (never overwrites), with
   - scene cuts snapped to pauses in the voice, slow zooms and pans on every picture,
-  - date pills, name cards, stat cards, timed lists, number plates and an end screen in the channel style (Inter, cream, dark pill, brick-red bar)
+  - date lines, name cards, stat cards, timed lists, number plates and an optional end screen in a clean cinematic style
+    (Inter, white text with a soft shadow, gold accents)
     as transparent QuickTime Animation clips in `GFX vN/`,
   - music per chapter with fades, sound effects on their words,
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
@@ -123,9 +124,9 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 
 - `from` / `at` are words from the voiceover (case and punctuation don't matter). A scene's phrase is searched
   after the previous scene's; a label's or sound's phrase must appear once in its chapter, or add `"nth": 2`.
-- Graphics: `date` (top-left pill), `name` (bottom-left card), `stat` (centre card, optional `kicker` line above),
+- Graphics: `date` (top-left line), `name` (bottom-left name with a gold line), `stat` (centre card, optional `kicker` line above),
   `list` (right-side card whose rows appear on their own phrase, or `"delay"` seconds after the card),
-  `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (end screen over the last `dur`
+  `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (optional end screen, not added by `ytvc draft`, over the last `dur`
   seconds, 5–20 s, default 12; optional `text` and `sub` replace "THANKS FOR WATCHING" / "WATCH NEXT").
   Place the YouTube end-screen video and subscribe elements over its box and circle in YouTube Studio.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
