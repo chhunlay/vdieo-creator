@@ -35,13 +35,23 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/pytest            # 31 tests
+.venv/bin/pytest            # 33 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build. The whisper model is read from
 `~/Library/Application Support/ClaudeUpdater/models/ggml-large-v3-turbo.bin` (`--model` to change).
-Shared music and sound effects live in `~/Documents/Youtube/Library/Music` and `.../SFX` (`--library` to change);
-the ones a video uses are copied into its `Pack Media/`.
+Shared music and sound effects live in `~/Documents/Youtube/Library/` (`--library` to change):
+
+```
+Library/
+  Music/         Kevin MacLeod tracks (+ Forest Lullabye by Asher Fulero)
+  SFX/           sound effects and ambiences (story.json "sfx" names = file names)
+  Meme SFX/      meme sounds for trip edits (not licensable by a credit)
+  catalog.json   per track: artist, feel, notes (e.g. "rejected as not chill")
+```
+
+The tracks a video uses are copied into its `Pack Media/`. A music track's artist for the credits comes from
+story.json, else `catalog.json`, else the file's own tags; an unknown artist is reported as a warning.
 
 ## Making a video
 
