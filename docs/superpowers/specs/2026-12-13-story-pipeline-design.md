@@ -100,7 +100,17 @@ Inter font, cream `#F2E8D5` text, dark pill `#3F3D3D` at ~95 % opacity, brick-re
 - **name**: bottom-left card (bottom at y 1010), name in caps (Inter Bold 40), subtitle (Inter Regular 26).
 - **stat**: centre card 1300x420, huge number (Inter Black 150), red underline, tracked caption.
 
-Animated in 10 frames (fade + 24 px slide), out in 10 frames. Encoded as QuickTime Animation (qtrle, argb), the format
+- **stat kicker**: optional small tracked line above the big text (the WWI "THE ULTIMATUM / 48 HOURS" card).
+- **list**: right-hand card (x 1200–1840, centred vertically), red bar, tracked title, rows of red date + text
+  92 px apart; each row fades in at its own phrase (or `delay`), so the list builds while the voice reads it.
+- **plate**: cream plate (#EBE5D6) with a 9 px dark border, centred; the `reveal` line (red on a dark pill) and
+  its caption appear at `reveal_at`.
+- **end**: black at 59 % over the whole frame, "THANKS FOR WATCHING" + red rule, "WATCH NEXT" box
+  (171–969 × 381–829), channel circle and red SUBSCRIBE button where YouTube's end-screen elements go;
+  covers the last `dur` seconds (5–20, default 12).
+
+Animated in 10 frames (fade + 24 px slide), out in 10 frames; later parts (list rows, plate reveal) ease in the same
+way from their own frame. Encoded as QuickTime Animation (qtrle, argb), the format
 that imports. Written to a new `GFX vN/` each build.
 
 ## XML (FCP7 xmeml v4), copied from the layout that imports
