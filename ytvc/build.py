@@ -1,4 +1,5 @@
 """`ytvc build`: story.json + the checked pack -> a new `<title> vN.xml` and its text files."""
+import json
 import shutil
 from collections import defaultdict
 from pathlib import Path
@@ -40,6 +41,29 @@ def find_asset(pack_dir, library, kind, name):
     raise PackError(f"{'Music track' if kind == 'Music' else 'Sound effect'} \"{name}\" not found in "
                     f"{local} or {Path(library) / kind}")
 
+
+
+def load_catalog(library):
+    """The library's catalog.json ({"music": {name: {"artist": ...}}}), or an empty one."""
+    f = Path(library) / "catalog.json"
+    try:
+        return json.loads(f.read_text()) if f.exists() else {}
+    except json.JSONDecodeError as e:
+        raise PackError(f"{f} is not valid JSON (line {e.lineno}): {e.msg}") from None
+
+
+def fill_artists(st, pack_dir, library, warnings):
+    """Give every music entry an artist for the credits: story.json, then the catalog, then the file's tags."""
+    catalog = load_catalog(library).get("music", {})
+    for m in st.music:
+        if not m.artist:
+            m.artist = catalog.get(m.track, {}).get("artist")
+        if not m.artist:
+            m.artist = media.tag(find_asset(pack_dir, library, "Music", m.track)[0], "artist")
+        if not m.artist:
+            m.artist = "Unknown artist"
+            warnings.append(f"Music \"{m.track}\": artist unknown; add it to the library catalog.json or story.json, "
+                            "and fix the credits file.")
 
 
 def scene_file(pack_dir, n):
@@ -85,6 +109,7 @@ def build(folder, library=DEFAULT_LIBRARY, log=print):
     files, ch_frames, transcripts = load_chapters(folder, [c.n for c in st.chapters])
     lay = make_layout(st, transcripts, ch_frames)
     warnings = []
+    fill_artists(st, pack_dir, library, warnings)
 
     n = outputs.next_version(folder, st.title)
     seq = f"{st.title} v{n}"

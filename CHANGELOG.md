@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-13
+
+### Added
+- Music credits take each track's artist from the library's `catalog.json` (or the file's tags), so story.json
+  no longer needs an artist and non-Kevin MacLeod tracks are credited correctly; unknown artists are warned about.
+- README section on the shared music and sound library.
+
 ## 0.1.0 - 2026-12-13
 
 ### Added

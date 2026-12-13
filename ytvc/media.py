@@ -61,3 +61,10 @@ def probe(path):
         has_audio=a is not None,
         has_video=v is not None,
     )
+
+
+def tag(path, key):
+    """A metadata tag (e.g. "artist") from an audio file, or None."""
+    out = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)]))
+    tags = {k.lower(): v for k, v in out.get("format", {}).get("tags", {}).items()}
+    return tags.get(key) or None

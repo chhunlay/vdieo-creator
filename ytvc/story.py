@@ -51,7 +51,7 @@ class Music:
     track: str
     chapters: list[int]
     level: float = 0.08
-    artist: str = "Kevin MacLeod"
+    artist: str | None = None   # None: taken from the library catalog or the file's tags
 
 
 @dataclass

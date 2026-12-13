@@ -56,7 +56,7 @@ def test_build_writes_v1_then_v2_without_touching_v1(story_folder):
     assert (folder / "Pack Media" / "Music" / "Calm.mp3").exists()
     assert (folder / "Test Story v2.changes.txt").read_text() == "- First cut\n"
     assert (folder / "Test Story v2 description.txt").read_text().startswith("0:00 The Fall")
-    assert "\"Calm\" Kevin MacLeod" in (folder / outputs.CREDITS_FILE).read_text()
+    assert "\"Calm\"" in (folder / outputs.CREDITS_FILE).read_text()
 
 
 def test_missing_scene_file_names_the_scene(story_folder):
@@ -94,3 +94,18 @@ def test_feedback_markers_summary(tmp_path):
                                                 "clips": [{"track": "V1", "name": "Scene 012"}]}]}
     (tmp_path / "Feedback" / "Test v1 markers 2026-12-13 10-00-00.json").write_text(json.dumps(data))
     assert "[0:37] Too long  (under: V1 Scene 012)" in feedback.summary(tmp_path)
+
+
+def test_artist_comes_from_library_catalog(story_folder):
+    folder, lib = story_folder
+    (lib / "catalog.json").write_text(json.dumps({"music": {"Calm": {"file": "Calm.mp3", "artist": "Asher Fulero"}}}))
+    xml, warnings = build.build(folder, lib, log=lambda *a: None)
+    credit = (folder / outputs.CREDITS_FILE).read_text()
+    assert "\"Calm\" Asher Fulero" in credit and "Kevin MacLeod" not in credit
+    assert "Calm - Asher Fulero" in xml.read_text()
+
+
+def test_unknown_artist_is_a_warning(story_folder):
+    folder, lib = story_folder
+    _, warnings = build.build(folder, lib, log=lambda *a: None)
+    assert any("Calm" in w and "artist" in w for w in warnings)
