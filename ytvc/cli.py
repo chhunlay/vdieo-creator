@@ -1,9 +1,9 @@
-"""The `ytvc` command: check, listen, build, feedback."""
+"""The `ytvc` command: check, listen, voice, draft, build, feedback."""
 import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, build, feedback, pack, transcript
+from . import __version__, build, draft, feedback, pack, transcript, voice
 from .errors import PackError
 
 
@@ -30,25 +30,22 @@ def cmd_listen(args):
             continue
         print(f"Chapter {n}: transcribing...", flush=True)
         words, silences = transcript.transcribe(f, out, args.model)
-        (out_dir / f"Chapter {n}.txt").write_text(readable(words))
+        (out_dir / f"Chapter {n}.txt").write_text(transcript.readable(words))
         print(f"Chapter {n}: {len(words)} words, {len(silences)} pauses")
 
 
-def readable(words):
-    """One sentence per line with its start time, for writing story.json."""
-    lines, cur = [], []
-    for w in words:
-        cur.append(w)
-        if w.text[-1:] in ".?!":
-            lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
-            cur = []
-    if cur:
-        lines.append(f"[{cur[0].start:7.2f}] " + " ".join(x.text for x in cur))
-    return "\n".join(lines) + "\n"
+def cmd_voice(args):
+    made = voice.make(args.folder, force=args.force)
+    print(f"Voiceover ready ({len(made)} chapter(s) made). Next: ytvc draft" if made else "Nothing to do.")
+
+
+def cmd_draft(args):
+    draft.draft(args.folder)
+    print("Next: edit story.json (labels, sounds, music), then ytvc build --placeholders")
 
 
 def cmd_build(args):
-    xml, warnings = build.build(args.folder, args.library)
+    xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders)
     print(f"Done: {xml.name}")
     print("In Premiere: Claude Updater -> tick the new version -> Load latest.")
     for w in warnings:
@@ -65,6 +62,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn, help_ in (("check", cmd_check, "copy and fix the pack, make a contact sheet"),
                             ("listen", cmd_listen, "transcribe the chapter voiceovers"),
+                            ("voice", cmd_voice, "speak script.md with the free voice and transcribe it"),
+                            ("draft", cmd_draft, "write a first story.json and shot list"),
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
                             ("feedback", cmd_feedback, "show the newest Premiere markers / edits")):
         p = sub.add_parser(name, help=help_)
@@ -73,8 +72,11 @@ def main(argv=None):
         if name == "listen":
             p.add_argument("--model", type=Path, default=transcript.DEFAULT_MODEL)
             p.add_argument("--force", action="store_true", help="transcribe again")
+        if name == "voice":
+            p.add_argument("--force", action="store_true", help="speak every chapter again")
         if name == "build":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
+            p.add_argument("--placeholders", action="store_true", help="placeholder cards for missing scenes")
     args = ap.parse_args(argv)
     args.folder = args.folder.expanduser().resolve()
     if not args.folder.is_dir():

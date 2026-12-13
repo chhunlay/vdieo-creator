@@ -15,17 +15,21 @@
 
 ## Features
 
+- **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
+- **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
   covers, and writes a numbered **contact sheet** for the visual check.
 - **`ytvc listen`**: whisper word timings + the pauses in each voiceover (`Pack Media/Transcript/`).
 - **`ytvc build`**: from `story.json` writes the next `<title> vN.xml` (never overwrites), with
   - scene cuts snapped to pauses in the voice, slow zooms and pans on every picture,
-  - date pills, name cards, stat cards, timed lists, number plates and an end screen in the channel style (Inter, cream, dark pill, brick-red bar)
+  - date lines, name cards, stat cards, timed lists, number plates and an optional end screen in a clean cinematic style
+    (Inter, white text with a soft shadow, gold accents)
     as transparent QuickTime Animation clips in `GFX vN/`,
   - music per chapter with fades, sound effects on their words,
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
-    with chapter timestamps.
+    with chapter timestamps,
+  - with `--placeholders`, numbered cards for scenes that have no picture yet.
 - **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
 
 Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s of the hand-finished v2, in 10 s.
@@ -34,11 +38,12 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 
 ```bash
 brew install ffmpeg whisper-cpp
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/pytest            # 37 tests
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice]'
+.venv/bin/pytest            # 50 tests
 ```
 
-The Inter font downloads into `fonts/` on the first build. The whisper model is read from
+The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
+`~/Library/Application Support/ytvc/kokoro/` on the first `ytvc voice`. The whisper model is read from
 `~/Library/Application Support/ClaudeUpdater/models/ggml-large-v3-turbo.bin` (`--model` to change).
 Shared music and sound effects live in `~/Documents/Youtube/Library/` (`--library` to change):
 
@@ -54,6 +59,28 @@ The tracks a video uses are copied into its `Pack Media/`. A music track's artis
 story.json, else `catalog.json`, else the file's own tags; an unknown artist is reported as a warning.
 
 ## Making a video
+
+### From a script (free voice)
+
+1. Claude writes `<folder>/script.md`:
+
+   ```markdown
+   ---
+   title: The Churning of the Ocean of Milk
+   voice: bm_george      # also bm_fable, am_michael, am_fenrir, af_heart, bf_emma
+   speed: 0.95
+   ---
+   # Chapter 1: The Gods Grow Weak
+   Long ago, the gods had grown weak. ...
+
+   Next paragraph (a short pause is left between paragraphs) ...
+   ```
+2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
+3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
+4. `ytvc build --placeholders "<folder>"` to review the timing in Premiere before the pictures exist.
+5. Save the pictures or animations as `Scene 1.jpg`, `Scene 7.mp4` ... in the folder, `ytvc check`, build again.
+
+### From a story pack (your own voiceovers)
 
 1. Save the pack in a story folder, e.g. `~/Documents/Youtube/05. <Story>/`.
 2. `ytvc check "<folder>"`: Claude looks at `Pack Media/Contact sheet.jpg` for bad pictures.
@@ -97,9 +124,9 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 
 - `from` / `at` are words from the voiceover (case and punctuation don't matter). A scene's phrase is searched
   after the previous scene's; a label's or sound's phrase must appear once in its chapter, or add `"nth": 2`.
-- Graphics: `date` (top-left pill), `name` (bottom-left card), `stat` (centre card, optional `kicker` line above),
+- Graphics: `date` (top-left line), `name` (bottom-left name with a gold line), `stat` (centre card, optional `kicker` line above),
   `list` (right-side card whose rows appear on their own phrase, or `"delay"` seconds after the card),
-  `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (end screen over the last `dur`
+  `plate` (number plate whose `reveal` line appears on `reveal_at`), `end` (optional end screen, not added by `ytvc draft`, over the last `dur`
   seconds, 5–20 s, default 12; optional `text` and `sub` replace "THANKS FOR WATCHING" / "WATCH NEXT").
   Place the YouTube end-screen video and subscribe elements over its box and circle in YouTube Studio.
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.

@@ -104,9 +104,11 @@ def check(folder):
     warnings = []
 
     chapters = {chapter_number(f.name): f for f in folder.iterdir() if chapter_number(f.name)}
-    if not chapters:
+    made = {chapter_number(f.name) for f in out.iterdir() if chapter_number(f.name)}   # e.g. from `ytvc voice`
+    if not chapters and not made:
         raise PackError(f"No chapter voiceovers (Chapter 1.mp3 ...) in {folder.name}")
-    missing = [n for n in range(1, max(chapters) + 1) if n not in chapters]
+    have = set(chapters) | made
+    missing = [n for n in range(1, max(have) + 1) if n not in have]
     if missing:
         warnings.append(f"Chapter voiceover missing: {', '.join(map(str, missing))}")
     for n, f in sorted(chapters.items()):

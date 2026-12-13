@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 - 2026-12-13
+
+### Changed
+- New clean cinematic graphics: white text with a soft shadow and gold accents instead of dark pills and cards.
+  A soft blurred glow behind the text keeps it readable on light pictures; stat cards gently darken the picture.
+  The number plate keeps its plate look, with the new style for its reveal line.
+- `ytvc draft` no longer adds an end screen, and the video ends 4 s after the voice (was 14 s).
+  An end screen can still be added with `{"type": "end"}` in story.json.
+
+## 0.4.0 - 2026-12-13
+
+### Added
+- `ytvc voice`: speaks `script.md` chapter by chapter with **Kokoro**, a free voice that runs on the Mac
+  (commercial use allowed), writes `Chapter N.wav` and transcribes it. Only new or changed chapters are re-made.
+- `script.md`: the narration in chapters (`# Chapter 1: Title`) with optional title, voice and speed.
+- `ytvc draft`: a first `story.json` with one scene per sentence and a `Shot list.txt` saying what each scene
+  must show.
+- `ytvc build --placeholders`: a numbered card with the spoken words stands in for each scene that has no
+  picture yet, so the timing can be reviewed in Premiere before the pictures exist.
+
+### Fixed
+- `ytvc check` no longer stops when the voiceovers were made by `ytvc voice` (already in `Pack Media`).
+
 ## 0.3.0 - 2026-12-13
 
 ### Added

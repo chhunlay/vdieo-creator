@@ -1,4 +1,4 @@
-"""Channel-style graphics (date pills, name cards, stat cards) rendered as transparent QuickTime clips."""
+"""Channel graphics in the clean cinematic style (white text, soft shadow, gold accents) as transparent QuickTime clips."""
 import re
 import shutil
 import subprocess
@@ -8,7 +8,7 @@ import zipfile
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import media
 from .errors import PackError
@@ -16,6 +16,9 @@ from .errors import PackError
 W, H = 1920, 1080
 CREAM, PILL, RED = (242, 232, 213), (63, 61, 61), (181, 69, 47)
 PILL_ALPHA = 242
+WHITE, GOLD = (255, 255, 255), (242, 201, 78)
+SHADOW_BLUR, SHADOW_ALPHA, SHADOW_OFFSET = 10, 0.75, (3, 5)
+DIM_ALPHA = 90                 # how much a stat darkens the picture behind it
 IN_FRAMES, OUT_FRAMES, SLIDE = 10, 10, 24
 FONTS_DIR = Path(__file__).resolve().parent.parent / "fonts"
 INTER_URL = "https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip"
@@ -70,64 +73,96 @@ def _centred(d, y, text, font, tracking=0, fill=CREAM, cx=960):
     _text(d, (cx - _width(text, font, tracking) / 2, y), text, font, tracking, fill)
 
 
+def _shadowed(im):
+    """Adds a soft drop shadow under everything drawn on a transparent layer, so text reads on any picture."""
+    a = im.getchannel("A").filter(ImageFilter.GaussianBlur(SHADOW_BLUR)).point(lambda v: int(v * SHADOW_ALPHA))
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shadow.putalpha(0)
+    black = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    shadow.paste(black, SHADOW_OFFSET, a)
+    shadow.alpha_composite(im)
+    return shadow
+
+
+def _scrim(box, alpha=130, blur=55):
+    """A soft, heavily blurred dark glow behind text (no visible edges), so gold and white read on light pictures."""
+    im, d = _blank()
+    x0, y0, x1, y1 = box
+    d.rounded_rectangle((x0, y0, x1, y1), min(60, (y1 - y0) // 2), fill=(0, 0, 0, alpha))
+    return im.filter(ImageFilter.GaussianBlur(blur))
+
+
+def _on_scrim(im, box, alpha=130):
+    out = _scrim(box, alpha)
+    out.alpha_composite(_shadowed(im))
+    return out
+
+
+def _fit(fonts, weight, size, text, max_w, tracking=0):
+    """The largest font up to `size` that keeps `text` within max_w pixels."""
+    while size > 20 and _width(text, _font(fonts[weight], size), tracking) > max_w:
+        size -= 4
+    return _font(fonts[weight], size)
+
+
 def _layers(label, fonts):
     """
     The graphic split into parts at full opacity: [(image, (dx, dy) entrance slide), ...].
 
     Part 0 appears when the graphic starts; part k appears at the k-th reveal frame (list rows, the plate's
-    second line).
+    second line). Text is white with gold accents and a soft shadow, without boxes.
     """
     im, d = _blank()
     if label.type == "date":
-        f = _font(fonts["SemiBold"], 28)
-        text = label.text.upper()
-        w = _width(text, f, 2.8)
-        d.rounded_rectangle((70, 66, 70 + 32 + w + 36, 128), 10, fill=PILL + (PILL_ALPHA,))
-        d.rectangle((70, 66, 76, 128), fill=RED + (255,))
-        _text(d, (102, 82), text, f, 2.8)
-        return [(im, (-SLIDE, 0))]
+        f = _font(fonts["SemiBold"], 30)
+        d.rectangle((80, 70, 85, 116), fill=GOLD + (255,))
+        w = _text(d, (104, 76), label.text.upper(), f, 3, fill=WHITE)
+        return [(_on_scrim(im, (60, 60, 104 + w + 30, 126), 110), (-SLIDE, 0))]
     if label.type == "name":
-        f1, f2 = _font(fonts["Bold"], 39), _font(fonts["Regular"], 26)
-        name = label.text.upper()
-        w = max(_width(name, f1, 0.8), _width(label.sub, f2))
-        top = 906 if label.sub else 938
-        d.rounded_rectangle((70, top, 70 + 33 + w + 40, 1010), 10, fill=PILL + (PILL_ALPHA,))
-        d.rectangle((70, top, 77, 1010), fill=RED + (255,))
-        _text(d, (103, top + 18), name, f1, 0.8)
+        name_f = _fit(fonts, "ExtraBold", 78, label.text, 1100)
+        sub_f = _font(fonts["SemiBold"], 26)
+        top = 852 if label.sub else 890
+        bottom = 966 if label.sub else 978
+        d.rectangle((110, top, 116, bottom), fill=GOLD + (255,))
+        _text(d, (140, top - 12), label.text, name_f, fill=WHITE)
+        w = _width(label.text, name_f)
         if label.sub:
-            _text(d, (103, top + 66), label.sub, f2)
-        return [(im, (-SLIDE, 0))]
+            w = max(w, _text(d, (144, top + 80), label.sub.upper(), sub_f, 2.5, fill=GOLD))
+        return [(_on_scrim(im, (80, top - 20, 140 + w + 40, bottom + 20), 140), (-SLIDE, 0))]
     if label.type == "stat":
-        big, small = _font(fonts["ExtraBold"], 150), _font(fonts["SemiBold"], 34)
-        d.rounded_rectangle((310, 290, 1610, 710), 18, fill=PILL + (PILL_ALPHA,))
+        dim, _ = _blank()
+        dim.paste((0, 0, 0, DIM_ALPHA), (0, 0, W, H))
+        big = _fit(fonts, "ExtraBold", 220, label.text, 1600)
         if label.kicker:
-            _centred(d, 338, label.kicker.upper(), _font(fonts["SemiBold"], 32), 4)
-        _centred(d, 395, label.text, big)
-        d.rectangle((830, 582, 1090, 588), fill=RED + (255,))
+            _centred(d, 300, label.kicker.upper(), _font(fonts["SemiBold"], 34), 5, fill=GOLD)
+        _centred(d, 350, label.text, big, fill=WHITE)
         if label.sub:
-            _centred(d, 614, label.sub.upper(), small, 4)
-        return [(im, (0, SLIDE))]
+            _centred(d, 630, label.sub.upper(), _fit(fonts, "Bold", 44, label.sub.upper(), 1500, 3), 3, fill=GOLD)
+        half = _width(label.text, big) / 2 + 40
+        dim.alpha_composite(_scrim((960 - half, 290, 960 + half, 700), 90))
+        dim.alpha_composite(_shadowed(im))
+        return [(dim, (0, SLIDE))]
     if label.type == "list":
-        title, date_f, text_f = _font(fonts["SemiBold"], 26), _font(fonts["Bold"], 31), _font(fonts["Regular"], 31)
+        title, date_f, text_f = _font(fonts["SemiBold"], 28), _font(fonts["Bold"], 32), _font(fonts["Regular"], 32)
         rows = label.items
         h = 120 + 92 * len(rows) + 30
         top = 540 - h // 2
         date_w = max([_width(str(r.get("date", "")), date_f) for r in rows] + [0])
         text_x = 1236 + (date_w + 48 if date_w else 0)
         right = max(1840, int(text_x + max(_width(r["text"], text_f) for r in rows) + 60))
-        left = min(1200, 1840 - (right - 1200))
-        shift = left - 1200
-        d.rounded_rectangle((left, top, left + (right - 1200), top + h), 18, fill=PILL + (PILL_ALPHA,))
-        d.rectangle((left, top, left + 7, top + h), fill=RED + (255,))
-        _text(d, (1236 + shift, top + 36), label.text.upper(), title, 5)
-        parts = [(im, (SLIDE, 0))]
+        shift = min(1200, 1840 - (right - 1200)) - 1200
+        shade = _scrim((1180 + shift, top, right + shift + 20, top + h), 150)
+        d.rectangle((1206 + shift, top + 30, 1211 + shift, top + h - 30), fill=GOLD + (255,))
+        _text(d, (1236 + shift, top + 36), label.text.upper(), title, 5, fill=GOLD)
+        shade.alpha_composite(_shadowed(im))
+        parts = [(shade, (SLIDE, 0))]
         for k, r in enumerate(rows):
             row, rd = _blank()
             y = top + 117 + 92 * k
             if r.get("date"):
-                _text(rd, (1236 + shift, y), str(r["date"]).upper(), date_f, fill=RED)
-            _text(rd, (text_x + shift, y), r["text"], text_f)
-            parts.append((row, (-SLIDE // 2, 0)))
+                _text(rd, (1236 + shift, y), str(r["date"]).upper(), date_f, fill=GOLD)
+            _text(rd, (text_x + shift, y), r["text"], text_f, fill=WHITE)
+            parts.append((_shadowed(row), (-SLIDE // 2, 0)))
         return parts
     if label.type == "plate":
         big = _font(fonts["ExtraBold"], 126)
@@ -135,16 +170,14 @@ def _layers(label, fonts):
         x0 = 960 - w // 2
         d.rounded_rectangle((x0, 445, x0 + w, 635), 22, fill=(235, 229, 214, 255), outline=(28, 26, 23, 255), width=9)
         _centred(d, 475, label.text, big, fill=(28, 26, 23))
-        parts = [(im, (0, SLIDE))]
+        parts = [(_shadowed(im), (0, SLIDE))]
         if label.reveal:
             rv, rd = _blank()
-            f, small = _font(fonts["Bold"], 54), _font(fonts["SemiBold"], 28)
-            rw = max(w + 10, int(_width(label.reveal, f, 1) + 70))
-            rd.rounded_rectangle((960 - rw // 2, 695, 960 + rw // 2, 779), 12, fill=PILL + (PILL_ALPHA,))
-            _centred(rd, 705, label.reveal, f, 1, fill=RED)
+            _centred(rd, 690, label.reveal, _fit(fonts, "ExtraBold", 64, label.reveal, 1600, 1), 1, fill=GOLD)
             if label.reveal_sub:
-                _centred(rd, 790, label.reveal_sub.upper(), small, 5, fill=CREAM)
-            parts.append((rv, (0, SLIDE)))
+                _centred(rd, 785, label.reveal_sub.upper(), _font(fonts["SemiBold"], 30), 4, fill=WHITE)
+            rw = _width(label.reveal, _fit(fonts, "ExtraBold", 64, label.reveal, 1600, 1), 1)
+            parts.append((_on_scrim(rv, (960 - rw / 2 - 40, 680, 960 + rw / 2 + 40, 830), 140), (0, SLIDE)))
         return parts
     if label.type == "end":
         d.rectangle((0, 0, W, H), fill=(0, 0, 0, 150))
@@ -244,3 +277,28 @@ def render(label, out_mov, frames, fonts, reveals=()):
     p.stdin.close()
     if p.wait():
         raise PackError(f"ffmpeg could not write {Path(out_mov).name}: {p.stderr.read().decode()[-200:]}")
+
+
+def placeholder(number, text, out, fonts):
+    """
+    A stand-in picture for a scene that has no picture or animation yet: its number and what it must show.
+
+    Parameters:
+    number (int): The scene number.
+    text (str): The words spoken over the scene.
+    out (Path): The JPG to write.
+    fonts (dict): From ensure_fonts().
+    """
+    import textwrap
+    im = Image.new("RGB", (W, H), (34, 32, 31))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 14), fill=RED)
+    _centred(d, 300, f"SCENE {number}", _font(fonts["Bold"], 96), tracking=6)
+    d.rectangle((900, 430, 1020, 436), fill=RED)
+    body = _font(fonts["Regular"], 40)
+    lines = textwrap.wrap(text, 62)[:5]
+    for i, line in enumerate(lines):
+        _centred(d, 490 + i * 58, line, body)
+    _centred(d, 900, "PLACEHOLDER  ·  PICTURE OR ANIMATION NOT MADE YET", _font(fonts["SemiBold"], 24),
+             tracking=3, fill=(150, 140, 125))
+    im.save(out, quality=92)
