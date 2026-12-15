@@ -1,9 +1,9 @@
-"""The `ytvc` command: check, listen, voice, draft, animate, build, feedback."""
+"""The `ytvc` command: check, listen, voice, draft, animate, build, short, thumbnail, feedback."""
 import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, build, draft, feedback, pack, transcript, voice
+from . import __version__, build, draft, feedback, pack, short, story, transcript, voice
 from .errors import PackError
 
 
@@ -67,6 +67,27 @@ def cmd_build(args):
         print(f"  ! {w}")
 
 
+def cmd_short(args):
+    st = story.load(args.folder / "story.json")
+    if not st.shorts:
+        raise PackError("story.json has no \"shorts\" yet: add {\"title\", \"chapter\", \"from\", \"to\"} entries.")
+    for k in args.only or range(1, len(st.shorts) + 1):
+        xml, warnings = short.build_short(args.folder, k, args.library)
+        print(f"Done: {xml.name}")
+        for w in warnings:
+            print(f"  ! {w}")
+    print("In Premiere: Claude Updater -> tick the new Short -> Load latest.")
+
+
+def cmd_thumbnail(args):
+    try:
+        from .anim import thumb
+    except ImportError:
+        raise PackError("Thumbnails need pycairo: run  .venv/bin/pip install -e \".[anim]\"") from None
+    for f in thumb.make(args.folder):
+        print(f"Thumbnail: Thumbnails/{f.name}")
+
+
 def cmd_feedback(args):
     print(feedback.summary(args.folder))
 
@@ -81,6 +102,8 @@ def main(argv=None):
                             ("draft", cmd_draft, "write a first story.json and shot list"),
                             ("animate", cmd_animate, "draw the scenes that have an \"anim\" entry"),
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
+                            ("short", cmd_short, "build vertical Shorts from story.json \"shorts\""),
+                            ("thumbnail", cmd_thumbnail, "make three thumbnail designs"),
                             ("feedback", cmd_feedback, "show the newest Premiere markers / edits")):
         p = sub.add_parser(name, help=help_)
         p.add_argument("folder", type=Path, help="the story folder")
@@ -93,6 +116,9 @@ def main(argv=None):
         if name == "animate":
             p.add_argument("--preview", action="store_true", help="still previews instead of videos")
             p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")
+        if name == "short":
+            p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
+            p.add_argument("--only", type=int, nargs="*", default=[], help="short numbers to build")
         if name == "build":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
             p.add_argument("--placeholders", action="store_true", help="placeholder cards for missing scenes")
