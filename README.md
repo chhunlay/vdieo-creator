@@ -2,14 +2,15 @@
 
 # YouTube Video Creator
 
-**Turns a stickman story pack (chapter voiceovers + scene pictures) into a ready-to-import Premiere Pro timeline.**
+**Turns a script or a story pack into a voiced, animated, ready-to-import Premiere Pro timeline.**
 
 [![Version](https://img.shields.io/github/v/tag/chhunlay/vdieo-creator?label=version&color=blue)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-8.0-007808?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
+[![pycairo](https://img.shields.io/badge/pycairo-1.29-FFD43B?logo=python&logoColor=white)](https://pycairo.readthedocs.io/)
 [![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2024-9999FF?logo=adobepremierepro&logoColor=white)](https://www.adobe.com/products/premiere.html)
 
-[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Changelog](CHANGELOG.md)
+[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -17,6 +18,8 @@
 
 - **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
 - **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
+- **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
+  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places).
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
   covers, and writes a numbered **contact sheet** for the visual check.
@@ -38,8 +41,8 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 
 ```bash
 brew install ffmpeg whisper-cpp
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice]'
-.venv/bin/pytest            # 50 tests
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim]'
+.venv/bin/pytest            # 71 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -78,8 +81,11 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
-4. `ytvc build --placeholders "<folder>"` to review the timing in Premiere before the pictures exist.
-5. Save the pictures or animations as `Scene 1.jpg`, `Scene 7.mp4` ... in the folder, `ytvc check`, build again.
+4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
+   `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scene N.mp4`.
+5. Pictures instead: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
+   `Scene 1.jpg` ... in the folder.
+6. `ytvc check "<folder>"`, then `ytvc build "<folder>"`.
 
 ### From a story pack (your own voiceovers)
 
@@ -133,6 +139,40 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
 
+## Animated scenes
+
+Add `"anim"` to a scene in story.json and `ytvc animate "<folder>"` renders it to `Scene N.mp4` (1920x1080, 30 fps),
+exactly as long as the scene's slot. A scene that already has a file is skipped, never replaced
+(give the scene a new number to redo it). `--preview` writes stills instead, `--only 4 7` limits the scenes.
+
+```json
+{"scene": 4, "chapter": 1, "from": "Your money goes from",
+ "anim": {"type": "flow", "items": [{"icon": "person", "label": "You", "at": "from you"},
+                                    {"icon": "bank", "label": "The bank", "at": "to the bank"},
+                                    {"icon": "house", "label": "A home buyer"}]}}
+```
+
+| type | needs | also takes |
+|---|---|---|
+| `title` | `text` | `sub` |
+| `icons` | `items` (1–5): `icon`, `label` | `title` |
+| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title` |
+| `compare` | `left`, `right`: `label`, `icon`, `value` (the right side appears second, with "VS") | `title` |
+| `bars` | `items` (1–6): `label`, `value` (number), `color` | `title`, `prefix`, `suffix` |
+| `counter` | `value` (counts up) | `from`, `prefix`, `suffix`, `label`, `icon`, `decimals` |
+| `person` | – (a character; `say` puts text in a speech bubble, `icon` alone a thought bubble) | `say`, `mood`, `icon`, `title` |
+| `pie` | `items` (2–6): `label`, `value`, `color` | `title` |
+| `timeline` | `items` (2–6): `date`, `label`, `icon` | `title` |
+| `place` | `icon` (shown big, people walk past) | `title` |
+
+- Every type takes `bg`: `sky`, `plain`, `city` or `night` (defaults: title/person `sky`, place `city`, others `plain`).
+- An item's `at` makes it appear when that phrase is spoken in the scene; items without `at` keep their order and
+  are spread out around the timed ones. `person` takes `at` for its bubble.
+- `mood`: happy, sad, think, surprised, angry. `color`: blue, red, green, yellow, purple, orange, navy, grey.
+- Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
+  shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
+  document, calendar, percent, fire, tree, star.
+
 ## Project layout
 
 ```
@@ -146,5 +186,6 @@ ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer
 docs/superpowers/   design spec and implementation plan
 ```
