@@ -31,8 +31,18 @@ def _row(n, width=1500, max_gap=420):
     return [d.W / 2 + (i - (n - 1) / 2) * gap for i in range(n)], gap
 
 
+def fit_lines(s, size, max_w, lines):
+    """The largest font size (down to 24) at which `s` wraps into at most `lines` lines; never drops words."""
+    wrapped = d.wrap(s, size, max_w)
+    while len(wrapped) > lines and size > 24:
+        size -= 2
+        wrapped = d.wrap(s, size, max_w)
+    return size, wrapped
+
+
 def _label(c, s, x, y, max_w, alpha, col=d.NAVY, size=46, lines=2):
-    for i, line in enumerate(d.wrap(s, size, max_w)[:lines]):
+    size, wrapped = fit_lines(s, size, max_w, lines)
+    for i, line in enumerate(wrapped):
         d.text(c, line, x, y + i * size * 1.2, size, col=col, alpha=alpha, max_w=max_w)
 
 

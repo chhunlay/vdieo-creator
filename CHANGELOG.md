@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 - 2026-12-15
+
+### Fixed
+- Animated scene labels that need more lines than they have room for now get smaller text instead of losing
+  their last words ("Keeps the economy moving" showed as "Keeps the economy").
+
 ## 0.8.0 - 2026-12-15
 
 ### Added
