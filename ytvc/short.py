@@ -1,20 +1,19 @@
 """`ytvc short`: vertical 1080x1920 Shorts cut from the long video, as their own Premiere timelines."""
+import difflib
 import re
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-from . import audio, gfx, media, outputs, story as story_mod, xmeml
+from . import audio, gfx, media, outputs, script as script_mod, story as story_mod, xmeml
 from .build import DEFAULT_LIBRARY, fill_artists, find_asset, load_chapters, scene_file
 from .errors import PackError
 from .pack import PACK, voice_file
 from .timeline import _tokens, cut_time, frames, layout
-from .transcript import normalize
+from .transcript import Word, normalize
 
 SW, SH = 1080, 1920
-FIT = 1.15            # scene width = 1.15 x the Short's width (a little cropped at the sides)
-ZOOM = 1.06
 END_PAD = 0.35        # seconds kept after the last word
 MAX_SECONDS, WARN_SECONDS = 180, 60
 GOLD = (242, 201, 78, 255)
@@ -39,6 +38,38 @@ def phrase_span(words, phrase, after=0):
         if toks[k][1] >= after and [t for t, _ in toks[k:k + len(want)]] == want:
             return toks[k][1], toks[k + len(want) - 1][1]
     raise PackError(f"Phrase not found in the voiceover: \"{phrase}\"")
+
+
+def punctuate(words, script_path, chapter=None):
+    """
+    The words with the punctuation of the script they were read from.
+
+    The transcriber leaves punctuation out of long chapters, so caption groups ran across sentences
+    ("in Germany in"). Words are lined up with the script's words in order; a word that matches takes the
+    script's trailing punctuation. Words that don't match (e.g. "200" read from "two hundred") stay as they are.
+
+    Parameters:
+    words (list[Word]): Transcript words.
+    script_path (Path): script.md; when missing, the words come back unchanged.
+    chapter (int | None): Only this chapter of the script.
+
+    Returns:
+    list[Word]: New words.
+    """
+    if not Path(script_path).exists():
+        return list(words)
+    raw = [w for ch in script_mod.parse(script_path).chapters if chapter in (None, ch.n) for w in ch.text.split()]
+    keys = [normalize(w) for w in raw]
+    mine = [normalize(w.text) for w in words]
+    out = list(words)
+    sm = difflib.SequenceMatcher(None, keys, mine, autojunk=False)
+    for blk in sm.get_matching_blocks():
+        for k in range(blk.size):
+            src, w = raw[blk.a + k], words[blk.b + k]
+            punct = re.search(r"[.,?!;:]+[\"')\]]*$", src)
+            if punct and w.text[-1:] not in ".,?!;:":
+                out[blk.b + k] = Word(w.text + punct.group(0)[0], w.start, w.end)
+    return out
 
 
 def chunks(words, max_words=3):
@@ -66,22 +97,31 @@ def next_version(folder, series):
 
 
 # ------------------------------------------------------------------ pictures made for the Short
-def blurred(src, out):
-    """A 1080x1920 blurred, darkened copy of a scene to fill the space above and below it."""
-    vf = f"scale={SW}:{SH}:force_original_aspect_ratio=increase,crop={SW}:{SH},boxblur=40:3,eq=brightness=-0.12"
-    if src.suffix.lower() in (".jpg", ".png"):
-        with Image.open(src) as im:
-            im = im.convert("RGB")
-            s = max(SW / im.width, SH / im.height)
-            im = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.LANCZOS)
-            x, y = (im.width - SW) // 2, (im.height - SH) // 2
-            im = im.crop((x, y, x + SW, y + SH)).filter(ImageFilter.GaussianBlur(45))
-            im = Image.eval(im, lambda v: int(v * 0.85))
-            im.save(out, quality=90)
-        return out
-    media.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-               "-map", "0:v", "-map", "1:a", "-shortest", "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p",
-               "-crf", "23", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(out)])
+def portrait_clip(src, in_s, n, overlay, offset, out):
+    """
+    A finished 1080x1920 clip of a picture or video scene: the scene the full width of the Short, over a blurred,
+    darkened copy of itself, with the title and captions (`overlay`, read from `offset` seconds) burned in.
+
+    Parameters:
+    src (Path): The scene's picture or video.
+    in_s (float): Seconds into a video scene to start from.
+    n (int): Frames to write.
+    overlay (Path): The Short's title and captions clip.
+    offset (float): Seconds into the overlay where this scene starts.
+    out (Path): The .mp4 to write.
+    """
+    still = src.suffix.lower() in (".jpg", ".jpeg", ".png")
+    first = ["-loop", "1", "-framerate", str(media.FPS), "-i", str(src)] if still else \
+        ["-ss", f"{in_s:.4f}", "-i", str(src)]
+    graph = (f"[0:v]fps={media.FPS},split[a][b];"
+             f"[a]scale={SW}:{SH}:force_original_aspect_ratio=increase,crop={SW}:{SH},boxblur=40:3,"
+             f"eq=brightness=-0.12[bg];[b]scale={SW}:-2[fg];[bg][fg]overlay=0:(H-h)/2[m];"
+             f"[m][1:v]overlay=0:0:eof_action=pass,format=yuv420p[v]")
+    media.run(["ffmpeg", "-v", "error", "-y", *first, "-ss", f"{offset:.4f}", "-i", str(overlay),
+               "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex", graph, "-map", "[v]",
+               "-map", "2:a", "-frames:v", str(n), "-t", f"{n / media.FPS:.4f}", "-c:v", "libx264",
+               "-profile:v", "high", "-crf", "18", "-r", str(media.FPS), "-c:a", "aac", "-ar", "48000", "-ac", "2",
+               str(out)])
     return out
 
 
@@ -174,18 +214,16 @@ def render_overlay(title, words, t0, n_frames, out, fonts):
 
 
 # ------------------------------------------------------------------ the timeline
-def _scene_motion(info, still):
-    base = SW / info["width"] * 100 * FIT
-    return {"scale": (base, base * ZOOM if still else base), "center": ((0, 0), (0, 0))}
-
-
 def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
     """
     Builds the next version of Short number k (its entry in story.json "shorts").
 
     The Short plays the long video's voice from its "from" words to its "to" words with the same scenes,
-    music and sound effects, on a vertical timeline: each scene centred over a blurred copy of itself,
-    the title at the top and word-by-word captions below. Its files go in "Shorts/<title> Short k vN/".
+    music and sound effects, on a vertical timeline. Each scene becomes one finished portrait clip with the title
+    at the top and word-by-word captions below burned in: animated scenes are drawn natively at 1080x1920,
+    pictures and videos sit the full width of the Short over a blurred copy of themselves. Burning the text in
+    keeps Premiere from having to play a tall transparent clip, which it garbled. Captions take their
+    punctuation from script.md when there is one. Its files go in "Shorts/<title> Short k vN/".
 
     Parameters:
     folder (Path): The story folder (story.json, checked pack with every scene of the Short).
@@ -230,25 +268,34 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
     fx_dir.mkdir(parents=True)
     log(f"Building {seq} ({total / media.FPS:.0f} s)")
 
-    backs, scenes = [], []
-    for p in lay.scenes:
-        s, e = max(p.start, A), min(p.end, B)
-        if s >= e:
-            continue
-        f = scene_file(pack_dir, p.item.scene)
-        info = media.probe(f)
-        still = info["frames"] is None
-        in_ = 0 if still else s - p.start
-        bg = blurred(f, fx_dir / f"BG Scene {p.item.scene:03d}{f.suffix}")
-        backs.append(xmeml.Clip(f"BG Scene {p.item.scene:03d}", bg, s - A, e - A, in_))
-        clip = xmeml.Clip(f"Scene {p.item.scene:03d}", f, s - A, e - A, in_)
-        clip.motion = _scene_motion(info, still)
-        scenes.append(clip)
-
-    short_words = words[first:last + 1]
-    over = fx_dir / f"{seq} - Title and captions.mov"
+    short_words = punctuate(words[first:last + 1], folder / "script.md", sh.chapter)
+    over = fx_dir / "Title and captions (temporary).mov"
     render_overlay(sh.title, short_words, a, total, over, gfx.ensure_fonts())
-    overlay = [xmeml.Clip("Title and captions", over, 0, total)]
+    placed = [p for p in lay.scenes if max(p.start, A) < min(p.end, B)]
+    pool = None
+    if any(p.item.anim for p in placed):
+        from multiprocessing import Pool
+        from .anim import render                               # needs the anim extra (pycairo)
+        pool = Pool()
+    scenes = []
+    try:
+        for p in placed:
+            s, e = max(p.start, A), min(p.end, B)
+            out = fx_dir / f"Scene {p.item.scene:03d}.mp4"
+            if p.item.anim:
+                ch = p.item.chapter
+                rev = render.reveals(p.item.anim, p.start, p.end, transcripts[ch][0], lay.chapter_start[ch],
+                                     f"Scene {p.item.scene}")
+                render.render_portrait(pool, p.item.anim, (p.end - p.start) / media.FPS, rev,
+                                       (s - p.start) / media.FPS, e - s, over, (s - A) / media.FPS, out)
+            else:
+                portrait_clip(scene_file(pack_dir, p.item.scene), (s - p.start) / media.FPS, e - s, over,
+                              (s - A) / media.FPS, out)
+            scenes.append(xmeml.Clip(f"Scene {p.item.scene:03d}", out, s - A, e - A, 0))
+    finally:
+        if pool:
+            pool.close()
+        over.unlink(missing_ok=True)
 
     voice = [xmeml.Clip(f"Chapter {sh.chapter}", files[sh.chapter], 0, total, frames(a))]
     music, used = [], []
@@ -271,7 +318,7 @@ def build_short(folder, k, library=DEFAULT_LIBRARY, log=print):
             c.start, c.end = c.start - A, min(c.end, B) - A
             sfx.append(c)
 
-    xml = xmeml.write(folder / f"{seq}.xml", seq, total, [backs, scenes, overlay],
+    xml = xmeml.write(folder / f"{seq}.xml", seq, total, [scenes],
                       [voice] + ([music] if music else []) + audio.lanes(sfx), SW, SH)
     changes = sh.changes or [f"First cut: \"{sh.title}\", {total / media.FPS:.0f} s from chapter {sh.chapter}"]
     (folder / f"{seq}.changes.txt").write_text(outputs.changes_txt(changes))
