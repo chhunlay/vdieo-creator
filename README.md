@@ -4,7 +4,7 @@
 
 **Turns a script or a story pack into a voiced, animated or AI-illustrated Premiere Pro timeline, plus Shorts and thumbnails.**
 
-[![Version](https://img.shields.io/github/v/tag/chhunlay/vdieo-creator?label=version&color=blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/github/v/tag/chhunlay/video-creator?label=version&color=blue)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-8.0-007808?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
 [![pycairo](https://img.shields.io/badge/pycairo-1.29-FFD43B?logo=python&logoColor=white)](https://pycairo.readthedocs.io/)
