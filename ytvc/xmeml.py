@@ -81,7 +81,7 @@ def _levels(clip):
             '</parameter></effect></filter>')
 
 
-def write(path, seq_name, total, video_tracks, audio_tracks):
+def write(path, seq_name, total, video_tracks, audio_tracks, width=W, height=H):
     """
     Writes the timeline XML; every file is fully described at its first use and referenced by id afterwards.
 
@@ -93,6 +93,8 @@ def write(path, seq_name, total, video_tracks, audio_tracks):
     total (int): Sequence length in frames.
     video_tracks (list[list[Clip]]): V1 first.
     audio_tracks (list[list[Clip]]): A1 first.
+    width (int): Sequence frame width (1080 for a vertical Short).
+    height (int): Sequence frame height.
 
     Returns:
     Path: The written file.
@@ -126,7 +128,7 @@ def write(path, seq_name, total, video_tracks, audio_tracks):
 
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="seq-1">'
            f"<name>{escape(seq_name)}</name><duration>{total}</duration>{RATE}<media><video><format>"
-           f"<samplecharacteristics>{RATE}<width>{W}</width><height>{H}</height>"
+           f"<samplecharacteristics>{RATE}<width>{width}</width><height>{height}</height>"
            "<pixelaspectratio>square</pixelaspectratio></samplecharacteristics></format>"
            + tracks(video_tracks, "video") + "</video><audio><numOutputChannels>2</numOutputChannels>"
            + tracks(audio_tracks, "audio") + "</audio></media></sequence></xmeml>\n")
