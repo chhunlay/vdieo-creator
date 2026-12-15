@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 - 2026-12-15
+
+### Added
+- `ytvc short`: vertical 1080x1920 Shorts cut from the long video between two phrases (story.json `"shorts"`),
+  each as its own Premiere timeline: the scene centred over a blurred copy of itself, the title on top,
+  big word-by-word captions with the spoken word in gold, plus the chapter's music and the sound effects in the cut.
+- `ytvc thumbnail`: three 1280x720 thumbnail designs (big icon, surprised character, dark glow) with bold
+  outlined text and highlighted words, from story.json `"thumbnail"` or the title.
+
 ## 0.6.0 - 2026-12-15
 
 ### Added

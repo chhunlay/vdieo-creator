@@ -90,3 +90,16 @@ def validate(spec, where):
             raise PackError(f"{where} item {i}: unknown color \"{it['color']}\" (use {', '.join(COLOR_NAMES)}).")
         if "value" in it and kind in ("bars", "pie") and not isinstance(it["value"], (int, float)):
             raise PackError(f"{where} item {i}: \"value\" must be a number.")
+
+
+def validate_thumbnail(t):
+    """Checks story.json "thumbnail": {"text", "highlight", "icon", "mood"} (all optional)."""
+    if not isinstance(t, dict):
+        raise PackError("story.json \"thumbnail\" must be an object like {\"text\": ..., \"icon\": ...}.")
+    extra = set(t) - {"text", "highlight", "icon", "mood"}
+    if extra:
+        raise PackError(f"Thumbnail doesn't use {', '.join(sorted(extra))} (use text, highlight, icon, mood).")
+    if "icon" in t:
+        _icon(t["icon"], "Thumbnail")
+    if t.get("mood", "happy") not in MOODS:
+        raise PackError(f"Thumbnail: unknown mood \"{t['mood']}\" (use {', '.join(MOODS)}).")

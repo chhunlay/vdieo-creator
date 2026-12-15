@@ -153,3 +153,27 @@ def test_untimed_parts_keep_their_order_around_timed_ones():
     rev = render.reveals(s, 0, 150, words, 0, "Scene 1")       # 5 s scene, "seven" at 3.0 s
     assert rev[2] == pytest.approx(3.0)
     assert rev == sorted(rev) and rev[0] == pytest.approx(0.3) and rev[0] < rev[1] < 3.0 < rev[3] < 5.0
+
+
+def test_thumbnails_make_three_designs_and_keep_old_sets(anim_folder):
+    from ytvc.anim import thumb
+    first = thumb.make(anim_folder)
+    assert [f.name for f in first] == [f"Anim Test thumbnail v1 {x}.jpg" for x in "ABC"]
+    for f in first:
+        im = Image.open(f)
+        assert im.size == (1280, 720) and f.stat().st_size < 2_000_000
+    assert [f.name for f in thumb.make(anim_folder)][0] == "Anim Test thumbnail v2 A.jpg"
+    assert all(f.exists() for f in first)
+
+
+def test_thumbnail_settings_default_to_title_and_first_icon(anim_folder):
+    from ytvc.anim import thumb
+    st = story.load(anim_folder / "story.json")
+    assert thumb.settings(st) == {"text": "Anim Test", "highlight": "Test", "icon": "cash", "mood": "surprised"}
+
+
+@pytest.mark.parametrize("bad, msg", [({"icon": "unicorn"}, "unknown icon"), ({"mood": "bored"}, "unknown mood"),
+                                      ({"font": "x"}, "doesn't use font"), ("big", "must be an object")])
+def test_validate_thumbnail(bad, msg):
+    with pytest.raises(PackError, match=msg):
+        spec.validate_thumbnail(bad)
