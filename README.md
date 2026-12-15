@@ -2,7 +2,7 @@
 
 # YouTube Video Creator
 
-**Turns a script or a story pack into a voiced, animated, ready-to-import Premiere Pro timeline.**
+**Turns a script or a story pack into a voiced, animated Premiere Pro timeline, plus Shorts and thumbnails.**
 
 [![Version](https://img.shields.io/github/v/tag/chhunlay/vdieo-creator?label=version&color=blue)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -10,7 +10,7 @@
 [![pycairo](https://img.shields.io/badge/pycairo-1.29-FFD43B?logo=python&logoColor=white)](https://pycairo.readthedocs.io/)
 [![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2024-9999FF?logo=adobepremierepro&logoColor=white)](https://www.adobe.com/products/premiere.html)
 
-[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Changelog](CHANGELOG.md)
+[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Shorts and thumbnails](#shorts-and-thumbnails) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -33,6 +33,9 @@
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
     with chapter timestamps,
   - with `--placeholders`, numbered cards for scenes that have no picture yet.
+- **`ytvc short`**: vertical 1080x1920 Shorts cut from the long video by phrase, as their own timelines
+  (blurred background, the scene in the middle, a title on top and word-by-word captions).
+- **`ytvc thumbnail`**: three 1280x720 thumbnail designs to choose from.
 - **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
 
 Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s of the hand-finished v2, in 10 s.
@@ -42,7 +45,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim]'
-.venv/bin/pytest            # 71 tests
+.venv/bin/pytest            # 82 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -86,6 +89,7 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 5. Pictures instead: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
    `Scene 1.jpg` ... in the folder.
 6. `ytvc check "<folder>"`, then `ytvc build "<folder>"`.
+7. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
 
 ### From a story pack (your own voiceovers)
 
@@ -173,6 +177,25 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
   shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
   document, calendar, percent, fire, tree, star.
 
+## Shorts and thumbnails
+
+```json
+"shorts": [{"title": "How banks make money in 15 seconds", "chapter": 1,
+            "from": "Your money goes from", "to": "billions every year"}],
+"thumbnail": {"text": "Banks use your money", "highlight": "your money", "icon": "bank", "mood": "surprised"}
+```
+
+- `ytvc short "<folder>"` builds every Short (`--only 2` for one) as `<title> Short N vK.xml`, 1080x1920, 30 fps:
+  the voice from the first word of `from` to the last word of `to` (cut on the pause before), the same scenes
+  centred over a blurred copy of themselves, the chapter's music (`"music": false` to leave it out), the sound
+  effects inside the cut, and `title` plus captions (the spoken word in gold) as one transparent clip.
+  Its files go in `Shorts/<title> Short N vK/`; a description with `#Shorts` and credits is written beside the XML.
+  A Short can be up to 180 s (a warning above 60 s); every scene in it needs its picture or animation.
+- `ytvc thumbnail "<folder>"` writes `Thumbnails/<title> thumbnail vN A/B/C.jpg`: A big icon on a blue burst,
+  B the surprised character with an arrow to the icon, C a glowing icon on dark. `text` defaults to the title,
+  `highlight` (yellow words) to its last word, `icon` to the first icon of the animations, `mood` to surprised.
+  Each run makes a new set N, earlier sets stay.
+
 ## Project layout
 
 ```
@@ -186,6 +209,7 @@ ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
-ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
+ytvc/short.py       vertical Shorts cut from the long video
 docs/superpowers/   design spec and implementation plan
 ```
