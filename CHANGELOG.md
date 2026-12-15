@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-12-15
+
+### Added
+- `ytvc animate`: scenes with an `"anim"` entry in story.json are drawn as flat-vector animations and saved as
+  `Scene N.mp4`, each exactly as long as its place on the timeline. Ten scene types (title, icons, flow, compare,
+  bars, counter, person, pie, timeline, place), 36 icons and four backgrounds.
+- Parts of a scene can appear on a spoken phrase (`"at"`); the rest keep their order and spread out around them.
+- `ytvc animate --preview` writes still previews for checking; an existing scene video is never replaced.
+- story.json checks every `"anim"` entry and names the scene and the problem (unknown icon, missing value ...).
+
 ## 0.5.2 - 2026-12-13
 
 ### Fixed

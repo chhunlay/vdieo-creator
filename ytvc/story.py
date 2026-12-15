@@ -3,6 +3,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .anim import spec as anim_spec
 from .errors import PackError
 
 LABEL_TYPES = ("date", "name", "stat", "list", "plate", "end")
@@ -21,6 +22,7 @@ class SceneRef:
     chapter: int
     phrase: str
     motion: str | None = None
+    anim: dict | None = None         # drawn by `ytvc animate` (see ytvc/anim/spec.py)
 
 
 @dataclass
@@ -139,4 +141,6 @@ def load(path):
     for sc in st.scenes:
         if sc.motion and sc.motion not in MOTIONS:
             raise PackError(f"Scene {sc.scene}: unknown motion \"{sc.motion}\" (use {', '.join(MOTIONS)}).")
+        if sc.anim is not None:
+            anim_spec.validate(sc.anim, f"Scene {sc.scene}")
     return st
