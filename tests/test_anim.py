@@ -177,3 +177,16 @@ def test_thumbnail_settings_default_to_title_and_first_icon(anim_folder):
 def test_validate_thumbnail(bad, msg):
     with pytest.raises(PackError, match=msg):
         spec.validate_thumbnail(bad)
+
+
+def test_labels_shrink_to_fit_instead_of_dropping_words():
+    from ytvc.anim.scenes import fit_lines
+    size, lines = fit_lines("Keeps the economy moving", 46, 380, 2)
+    assert " ".join(lines) == "Keeps the economy moving" and len(lines) <= 2 and size < 46
+    assert fit_lines("Short", 46, 380, 2) == (46, ["Short"])
+
+
+def test_portrait_frame_fills_the_tall_frame():
+    from ytvc.anim import render
+    data = render.draw_portrait_frame(({"type": "title", "text": "Hi"}, 3.0, [0.3], 1.0))
+    assert len(data) == 1080 * 1920 * 4

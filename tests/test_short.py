@@ -71,16 +71,27 @@ def test_build_short_cuts_the_long_video_into_a_vertical_timeline(short_folder):
     assert (fmt.find("width").text, fmt.find("height").text) == ("1080", "1920")
     assert root.find("sequence/name").text == "Bank Test Short 1 v1"
     items = {c.find("name").text: c for c in root.iter("clipitem")}
-    assert {"Scene 002", "Scene 003", "BG Scene 002", "BG Scene 003", "Title and captions", "Chapter 1",
-            "Calm - Kevin MacLeod", "Pop"} <= set(items)
-    assert "Scene 001" not in items
+    assert {"Scene 002", "Scene 003", "Chapter 1", "Calm - Kevin MacLeod", "Pop"} <= set(items)
+    assert not {"Scene 001", "BG Scene 002", "Title and captions"} & set(items)
+    assert len(root.findall("sequence/media/video/track")) == 1   # one finished portrait clip per scene
     voice = items["Chapter 1"]
     assert int(voice.find("in").text) == 60                     # cut in the pause 1.9-2.1 s before "They"
     total = int(root.find("sequence/duration").text)
     assert total == round((5.5 + 0.4 + short.END_PAD) * 30) - 60    # "gap." ends at 5.9 s
     fx = folder / "Shorts" / "Bank Test Short 1 v1"
-    assert (fx / "BG Scene 002.jpg").exists()
-    assert media.probe(fx / "Bank Test Short 1 v1 - Title and captions.mov")["frames"] == total
+    clips = sorted(fx.glob("Scene *.mp4"))
+    assert [c.name for c in clips] == ["Scene 002.mp4", "Scene 003.mp4"] and not list(fx.glob("*.mov"))
+    info = media.probe(clips[0])
+    assert (info["width"], info["height"]) == (1080, 1920)
+    assert sum(media.probe(c)["frames"] for c in clips) == total
+    frame = fx / "f.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(clips[0]), "-vf", "select=eq(n\\,10)", "-frames:v", "1",
+                    str(frame)], check=True)
+    im = Image.open(frame).convert("RGB")
+    for y in (short.TITLE_Y, short.CAPTION_Y):                 # title and captions are burned in
+        band = im.crop((0, y - 50, 1080, y + 50)).get_flattened_data()
+        assert sum(1 for px in band if min(px) > 230) > 500
+    frame.unlink()
     assert (folder / "Bank Test Short 1 v1.changes.txt").read_text().startswith("- First cut:")
     assert "#Shorts" in (folder / "Bank Test Short 1 v1 description.txt").read_text()
     before = xml.read_bytes()
@@ -105,3 +116,31 @@ def test_build_short_names_bad_entries(short_folder):
     (folder / "story.json").write_text(json.dumps(raw))
     with pytest.raises(PackError, match="Short 1: chapter 4 is not in story.json"):
         story.load(folder / "story.json")
+
+
+def test_animated_scenes_are_drawn_natively_in_portrait(short_folder):
+    pytest.importorskip("cairo")
+    folder, lib = short_folder
+    raw = json.loads((folder / "story.json").read_text())
+    raw["scenes"][1]["anim"] = {"type": "title", "text": "Banks lend"}
+    (folder / "story.json").write_text(json.dumps(raw))
+    short.build_short(folder, 1, lib, log=lambda *a: None)
+    clip = folder / "Shorts" / "Bank Test Short 1 v1" / "Scene 002.mp4"
+    frame = clip.with_suffix(".png")
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-frames:v", "1", str(frame)], check=True)
+    im = Image.open(frame).convert("RGB")
+    r, g, b = im.getpixel((540, 40))
+    assert b > r and b > 180                                   # sky at the very top
+    r, g, b = im.getpixel((540, 1900))
+    assert g > r and g > b                                     # ground at the very bottom
+
+
+def test_captions_take_punctuation_from_the_script(tmp_path):
+    (tmp_path / "script.md").write_text("# Chapter 1: A\n\nOther words.\n\n# Chapter 2: B\n\n"
+                                        "Usually it is slow. But in Germany, in 1923, it cost two hundred marks.\n")
+    words = [Word(t, i, i + 1) for i, t in enumerate("it is slow but in germany in 1923 it cost 200 marks".split())]
+    got = short.punctuate(words, tmp_path / "script.md", 2)
+    assert [w.text for w in got] == "it is slow. but in germany, in 1923, it cost 200 marks.".split()
+    assert [w.start for w in got] == [w.start for w in words]
+    assert [len(g) for g in short.chunks(got)] == [3, 3, 2, 3, 1]       # never "slow but in"
+    assert short.punctuate(words, tmp_path / "missing.md") == words

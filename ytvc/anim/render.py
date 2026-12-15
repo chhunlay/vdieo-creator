@@ -12,12 +12,19 @@ from ..errors import PackError
 from ..pack import PACK, scene_files
 from ..timeline import _matches, frames, layout
 from . import spec as spec_mod
+from . import draw as d
 from .draw import FPS, H, W
-from .scenes import SCENES
+from .scenes import SCENES, bg_kind
 
 TAIL = 0.4            # extra seconds so a clip never ends before its slot on the timeline
 FIRST, SPREAD = 0.3, 0.55   # parts without "at": the first appears at 0.3 s, the rest spread over 55% of the scene
 PREVIEWS = "Animation previews"
+
+PW, PH = 1080, 1920           # portrait Shorts
+P_SCALE = PW / W              # the 16:9 scene is drawn the full width of the Short, nothing cut off
+P_TOP = 560                   # where its top lands, leaving room for the title above and captions below
+BG_SCALE = PH / H              # the background is drawn this much larger to fill the tall frame
+GROUND = {"sky": (820, (0.28, 0.58, 0.28)), "city": (900, (0.33, 0.62, 0.32)), "night": (860, (0.11, 0.15, 0.28))}
 
 
 def _spread(a, b, k, ends=(False, False)):
@@ -94,6 +101,65 @@ def draw_frame(job):
     SCENES[spec["type"]](c, t, dur, spec, rev)
     surf.flush()
     return bytes(surf.get_data())
+
+
+def portrait_background(c, t, kind):
+    """
+    Paints a scene background over the whole 1080x1920 frame.
+
+    The background is drawn larger and moved so its horizon meets the horizon of the scene drawn in the middle
+    (people stand on the same hills); below its bottom edge the ground colour carries on to the frame's foot.
+    """
+    k = BG_SCALE
+    ground, col = GROUND.get(kind, (None, None))
+    by = P_TOP + (P_SCALE - k) * ground if ground else (PH - H * k) / 2
+    c.save()
+    c.translate((PW - W * k) / 2, by)
+    c.scale(k, k)
+    d.background(c, t, kind)
+    c.restore()
+    if col:
+        bottom = by + H * k
+        c.rectangle(0, bottom - 2, PW, PH - bottom + 2)
+        d.fill(c, col)
+
+
+def draw_portrait_frame(job):
+    """Renders one 1080x1920 frame of an animated scene for a Short; returns raw BGRA bytes. job as draw_frame."""
+    spec, dur, rev, t = job
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
+    c = cairo.Context(surf)
+    portrait_background(c, t, bg_kind(spec))
+    z = 1 + 0.025 * t / max(dur, 0.1)
+    c.translate(0, P_TOP)
+    c.scale(P_SCALE, P_SCALE)
+    c.translate(W / 2, H / 2)
+    c.scale(z, z)
+    c.translate(-W / 2, -H / 2)
+    SCENES[spec["type"]](c, t, dur, dict(spec, _no_bg=True), rev)
+    surf.flush()
+    return bytes(surf.get_data())
+
+
+def render_portrait(pool, spec, dur, rev, t0, n, overlay, offset, out):
+    """
+    Encodes n portrait frames of an animated scene, from t0 seconds into it, with the Short's title and captions
+    (`overlay`, read from `offset` seconds) burned in: H.264 1080x1920 30 fps with a silent stereo track.
+    """
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{PW}x{PH}", "-r", str(FPS),
+           "-i", "-", "-ss", f"{offset:.4f}", "-i", str(overlay), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+           "-filter_complex", "[0:v][1:v]overlay=0:0:eof_action=pass,format=yuv420p[v]", "-map", "[v]", "-map", "2:a",
+           "-frames:v", str(n), "-t", f"{n / FPS:.4f}", "-c:v", "libx264", "-profile:v", "high", "-crf", "17",
+           "-r", str(FPS), "-c:a", "aac", "-ar", "48000", "-ac", "2", str(out)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    try:
+        for data in pool.imap(draw_portrait_frame, [(spec, dur, rev, t0 + f / FPS) for f in range(n)], chunksize=4):
+            proc.stdin.write(data)
+    except BrokenPipeError:
+        pass
+    proc.stdin.close()
+    if proc.wait():
+        raise PackError(f"ffmpeg could not write {out.name}")
 
 
 def _image(data):
