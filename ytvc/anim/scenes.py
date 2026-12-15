@@ -9,9 +9,14 @@ from .icons import icon
 DEFAULT_BG = {"title": "sky", "person": "sky", "place": "city"}
 
 
+def bg_kind(spec):
+    return spec.get("bg", DEFAULT_BG.get(spec["type"], "plain"))
+
+
 def _frame(c, t, spec):
-    kind = spec.get("bg", DEFAULT_BG.get(spec["type"], "plain"))
-    d.background(c, t, kind)
+    kind = bg_kind(spec)
+    if not spec.get("_no_bg"):                 # portrait Shorts paint their own, taller background
+        d.background(c, t, kind)
     d.heading(c, t, spec.get("title", ""), start=0.1)
     return kind
 

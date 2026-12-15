@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 - 2026-12-15
+
+### Changed
+- Shorts are true portrait videos: each scene is one finished 1080x1920 clip with the title and captions burned
+  in. Animated scenes are drawn natively for the tall frame, the background filling it (sky above, ground
+  below) and the scene the full width with nothing cut off. Pictures and videos sit the full width over a
+  blurred copy of themselves (they used to be cropped at the sides).
+
+### Fixed
+- Premiere garbled the Short's tall transparent title-and-captions clip into streaks: there is no such clip now.
+- Captions ran across sentences ("in Germany in") when the transcript had no punctuation: they now take the
+  punctuation of script.md.
+
 ## 0.8.1 - 2026-12-15
 
 ### Fixed

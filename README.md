@@ -35,7 +35,7 @@
     with chapter timestamps,
   - with `--placeholders`, numbered cards for scenes that have no picture yet.
 - **`ytvc short`**: vertical 1080x1920 Shorts cut from the long video by phrase, as their own timelines
-  (blurred background, the scene in the middle, a title on top and word-by-word captions).
+  (animations drawn for the tall frame, a title on top and word-by-word captions burned in).
 - **`ytvc thumbnail`**: three 1280x720 thumbnail designs to choose from.
 - **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
 
@@ -46,7 +46,7 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 ```bash
 brew install ffmpeg whisper-cpp
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
-.venv/bin/pytest            # 91 tests
+.venv/bin/pytest            # 95 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -188,9 +188,11 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
 ```
 
 - `ytvc short "<folder>"` builds every Short (`--only 2` for one) as `<title> Short N vK.xml`, 1080x1920, 30 fps:
-  the voice from the first word of `from` to the last word of `to` (cut on the pause before), the same scenes
-  centred over a blurred copy of themselves, the chapter's music (`"music": false` to leave it out), the sound
-  effects inside the cut, and `title` plus captions (the spoken word in gold) as one transparent clip.
+  the voice from the first word of `from` to the last word of `to` (cut on the pause before), the same scenes,
+  the chapter's music (`"music": false` to leave it out) and the sound effects inside the cut. Each scene is one
+  finished portrait clip with `title` and captions (the spoken word in gold) burned in: animated scenes are drawn
+  natively for the tall frame (sky above, ground below); pictures and videos sit the full width over a blurred
+  copy of themselves. Captions break at the punctuation of `script.md` when the story has one.
   Its files go in `Shorts/<title> Short N vK/`; a description with `#Shorts` and credits is written beside the XML.
   A Short can be up to 180 s (a warning above 60 s); every scene in it needs its picture or animation.
 - `ytvc thumbnail "<folder>"` writes `Thumbnails/<title> thumbnail vN A/B/C.jpg`: A big icon on a blue burst,
