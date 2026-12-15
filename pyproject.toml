@@ -1,6 +1,6 @@
 [project]
 name = "youtube-video-creator"
-version = "0.7.0"
+version = "0.8.0"
 description = "Turns a story script or pack into a free voiceover and a ready-to-import Premiere Pro timeline."
 requires-python = ">=3.11"
 dependencies = ["pillow>=11"]
@@ -9,6 +9,7 @@ dependencies = ["pillow>=11"]
 dev = ["pytest>=8"]
 voice = ["kokoro-onnx>=0.4", "numpy"]
 anim = ["pycairo>=1.26"]
+ai = ["mflux>=0.24"]
 
 [project.scripts]
 ytvc = "ytvc.cli:main"
