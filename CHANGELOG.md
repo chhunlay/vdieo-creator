@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.8.0 - 2026-12-15
+
+### Added
+- `ytvc imagine`: free AI pictures made on the Mac with FLUX.1 schnell (Apache-2.0, 4-bit, via mflux) for scenes
+  with an `"ai"` prompt in story.json, saved as full-HD `Scene N.jpg`. A story-wide `"ai_style"` is added to every
+  prompt; seeds make pictures repeatable and every prompt is logged in `Pack Media/AI pictures.txt`.
+- story.json checks `"ai"` entries and refuses a scene with both `"anim"` and `"ai"`.
+
+### Known issues
+- Not yet tried with the real model: the 9.6 GB download stalled on this connection, so only the fake-engine
+  tests ran. Speed and picture quality are still to be checked.
+
+## 0.7.0 - 2026-12-15
+
+### Added
+- `ytvc short`: vertical 1080x1920 Shorts cut from the long video between two phrases (story.json `"shorts"`),
+  each as its own Premiere timeline: the scene centred over a blurred copy of itself, the title on top,
+  big word-by-word captions with the spoken word in gold, plus the chapter's music and the sound effects in the cut.
+- `ytvc thumbnail`: three 1280x720 thumbnail designs (big icon, surprised character, dark glow) with bold
+  outlined text and highlighted words, from story.json `"thumbnail"` or the title.
+
+## 0.6.0 - 2026-12-15
+
+### Added
+- `ytvc animate`: scenes with an `"anim"` entry in story.json are drawn as flat-vector animations and saved as
+  `Scene N.mp4`, each exactly as long as its place on the timeline. Ten scene types (title, icons, flow, compare,
+  bars, counter, person, pie, timeline, place), 36 icons and four backgrounds.
+- Parts of a scene can appear on a spoken phrase (`"at"`); the rest keep their order and spread out around them.
+- `ytvc animate --preview` writes still previews for checking; an existing scene video is never replaced.
+- story.json checks every `"anim"` entry and names the scene and the problem (unknown icon, missing value ...).
+
 ## 0.5.2 - 2026-12-13
 
 ### Fixed

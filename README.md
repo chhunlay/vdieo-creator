@@ -2,14 +2,15 @@
 
 # YouTube Video Creator
 
-**Turns a stickman story pack (chapter voiceovers + scene pictures) into a ready-to-import Premiere Pro timeline.**
+**Turns a script or a story pack into a voiced, animated or AI-illustrated Premiere Pro timeline, plus Shorts and thumbnails.**
 
 [![Version](https://img.shields.io/github/v/tag/chhunlay/vdieo-creator?label=version&color=blue)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-8.0-007808?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
+[![pycairo](https://img.shields.io/badge/pycairo-1.29-FFD43B?logo=python&logoColor=white)](https://pycairo.readthedocs.io/)
 [![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2024-9999FF?logo=adobepremierepro&logoColor=white)](https://www.adobe.com/products/premiere.html)
 
-[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Changelog](CHANGELOG.md)
+[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Shorts and thumbnails](#shorts-and-thumbnails) · [AI pictures](#ai-pictures) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -17,6 +18,9 @@
 
 - **`ytvc voice`**: speaks `script.md` with a free voice that runs on the Mac (Kokoro) and transcribes it.
 - **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
+- **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
+  (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places).
+- **`ytvc imagine`**: free AI pictures made on the Mac (FLUX.1 schnell) for scenes with an `"ai"` prompt.
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
   covers, and writes a numbered **contact sheet** for the visual check.
@@ -30,6 +34,9 @@
   - `vN.changes.txt`, music credits, captions (`Captions/<title> vN.srt`) and a YouTube description
     with chapter timestamps,
   - with `--placeholders`, numbered cards for scenes that have no picture yet.
+- **`ytvc short`**: vertical 1080x1920 Shorts cut from the long video by phrase, as their own timelines
+  (blurred background, the scene in the middle, a title on top and word-by-word captions).
+- **`ytvc thumbnail`**: three 1280x720 thumbnail designs to choose from.
 - **`ytvc feedback`**: the newest markers / hand edits sent from the Claude Updater panel, as a short list.
 
 Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s of the hand-finished v2, in 10 s.
@@ -38,8 +45,8 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 
 ```bash
 brew install ffmpeg whisper-cpp
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice]'
-.venv/bin/pytest            # 50 tests
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
+.venv/bin/pytest            # 91 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -78,8 +85,13 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 2. `ytvc voice "<folder>"`: the chapter voiceovers and their transcripts (about 15 s for a minute of speech).
    Changing the voice, speed or text later makes a new take (`Chapter 1 - take 2.wav`); old takes stay untouched.
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
-4. `ytvc build --placeholders "<folder>"` to review the timing in Premiere before the pictures exist.
-5. Save the pictures or animations as `Scene 1.jpg`, `Scene 7.mp4` ... in the folder, `ytvc check`, build again.
+4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
+   `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scene N.mp4`.
+5. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
+   Own pictures: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
+   `Scene 1.jpg` ... in the folder.
+6. `ytvc check "<folder>"`, then `ytvc build "<folder>"`.
+7. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
 
 ### From a story pack (your own voiceovers)
 
@@ -133,6 +145,81 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 - `offset` (seconds) nudges a label or sound; `motion` is `zoom_in`, `zoom_out`, `pan_left`, `pan_right` or `still`.
 - Reuse a picture as a stand-in by listing its scene number again.
 
+## Animated scenes
+
+Add `"anim"` to a scene in story.json and `ytvc animate "<folder>"` renders it to `Scene N.mp4` (1920x1080, 30 fps),
+exactly as long as the scene's slot. A scene that already has a file is skipped, never replaced
+(give the scene a new number to redo it). `--preview` writes stills instead, `--only 4 7` limits the scenes.
+
+```json
+{"scene": 4, "chapter": 1, "from": "Your money goes from",
+ "anim": {"type": "flow", "items": [{"icon": "person", "label": "You", "at": "from you"},
+                                    {"icon": "bank", "label": "The bank", "at": "to the bank"},
+                                    {"icon": "house", "label": "A home buyer"}]}}
+```
+
+| type | needs | also takes |
+|---|---|---|
+| `title` | `text` | `sub` |
+| `icons` | `items` (1–5): `icon`, `label` | `title` |
+| `flow` | `items` (2–5): `icon`, `label`; arrows grow between them, then a coin travels along | `title` |
+| `compare` | `left`, `right`: `label`, `icon`, `value` (the right side appears second, with "VS") | `title` |
+| `bars` | `items` (1–6): `label`, `value` (number), `color` | `title`, `prefix`, `suffix` |
+| `counter` | `value` (counts up) | `from`, `prefix`, `suffix`, `label`, `icon`, `decimals` |
+| `person` | – (a character; `say` puts text in a speech bubble, `icon` alone a thought bubble) | `say`, `mood`, `icon`, `title` |
+| `pie` | `items` (2–6): `label`, `value`, `color` | `title` |
+| `timeline` | `items` (2–6): `date`, `label`, `icon` | `title` |
+| `place` | `icon` (shown big, people walk past) | `title` |
+
+- Every type takes `bg`: `sky`, `plain`, `city` or `night` (defaults: title/person `sky`, place `city`, others `plain`).
+- An item's `at` makes it appear when that phrase is spoken in the scene; items without `at` keep their order and
+  are spread out around the timed ones. `person` takes `at` for its bubble.
+- `mood`: happy, sad, think, surprised, angry. `color`: blue, red, green, yellow, purple, orange, navy, grey.
+- Icons: coin, cash, bank, house, car, shop, card, phone, person, people, chart_up, chart_down, clock, piggy, gold,
+  shield, lock, question, idea, globe, factory, briefcase, school, heart, warning, check, cross, cart, gift, plane,
+  document, calendar, percent, fire, tree, star.
+
+## Shorts and thumbnails
+
+```json
+"shorts": [{"title": "How banks make money in 15 seconds", "chapter": 1,
+            "from": "Your money goes from", "to": "billions every year"}],
+"thumbnail": {"text": "Banks use your money", "highlight": "your money", "icon": "bank", "mood": "surprised"}
+```
+
+- `ytvc short "<folder>"` builds every Short (`--only 2` for one) as `<title> Short N vK.xml`, 1080x1920, 30 fps:
+  the voice from the first word of `from` to the last word of `to` (cut on the pause before), the same scenes
+  centred over a blurred copy of themselves, the chapter's music (`"music": false` to leave it out), the sound
+  effects inside the cut, and `title` plus captions (the spoken word in gold) as one transparent clip.
+  Its files go in `Shorts/<title> Short N vK/`; a description with `#Shorts` and credits is written beside the XML.
+  A Short can be up to 180 s (a warning above 60 s); every scene in it needs its picture or animation.
+- `ytvc thumbnail "<folder>"` writes `Thumbnails/<title> thumbnail vN A/B/C.jpg`: A big icon on a blue burst,
+  B the surprised character with an arrow to the icon, C a glowing icon on dark. `text` defaults to the title,
+  `highlight` (yellow words) to its last word, `icon` to the first icon of the animations, `mood` to surprised.
+  Each run makes a new set N, earlier sets stay.
+
+## AI pictures
+
+```json
+"ai_style": "cinematic digital painting, warm light, rich detail, no text",
+"scenes": [
+  {"scene": 3, "chapter": 1, "from": "In 1650", "ai": "a goldsmith in a candle-lit London shop handing a paper receipt to a merchant"},
+  {"scene": 4, "chapter": 1, "from": "Soon the receipts", "ai": {"prompt": "merchants trading paper notes in a busy market", "seed": 7}}
+]
+```
+
+- `ytvc imagine "<folder>"` (`--only 3 4`) makes `Scene N.jpg` (1920x1080) for every scene with `"ai"`, on this Mac,
+  free: [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) (Apache-2.0, fine for YouTube),
+  4-bit copy, 9.6 GB downloaded once into `~/.cache/huggingface` (a stopped download resumes:
+  `.venv/bin/hf download dhairyashil/FLUX.1-schnell-mflux-4bit`).
+- `ai_style` is added to every prompt (default: cinematic digital painting, no text). The seed defaults to the
+  scene number; the same prompt and seed give the same picture. Every picture is noted with its seed and prompt in
+  `Pack Media/AI pictures.txt`.
+- A scene that already has a file is skipped, never replaced; give the scene a new number to redo it.
+  A scene takes `"anim"` or `"ai"`, not both. `ytvc build` moves the pictures with slow zooms and pans.
+- Describe a recurring person the same way in every prompt (age, hair, clothes); AI pictures can't keep a face
+  exactly the same from scene to scene.
+
 ## Project layout
 
 ```
@@ -146,5 +233,8 @@ ytvc/xmeml.py       FCP7 XML writer
 ytvc/outputs.py     changes, captions, description, credits, version number
 ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
+ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
+ytvc/short.py       vertical Shorts cut from the long video
+ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
 docs/superpowers/   design spec and implementation plan
 ```
