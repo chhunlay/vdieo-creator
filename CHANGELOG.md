@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 - 2026-12-15
+
+### Added
+- `ytvc imagine`: free AI pictures made on the Mac with FLUX.1 schnell (Apache-2.0, 4-bit, via mflux) for scenes
+  with an `"ai"` prompt in story.json, saved as full-HD `Scene N.jpg`. A story-wide `"ai_style"` is added to every
+  prompt; seeds make pictures repeatable and every prompt is logged in `Pack Media/AI pictures.txt`.
+- story.json checks `"ai"` entries and refuses a scene with both `"anim"` and `"ai"`.
+
+### Known issues
+- Not yet tried with the real model: the 9.6 GB download stalled on this connection, so only the fake-engine
+  tests ran. Speed and picture quality are still to be checked.
+
 ## 0.7.0 - 2026-12-15
 
 ### Added

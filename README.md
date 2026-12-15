@@ -2,7 +2,7 @@
 
 # YouTube Video Creator
 
-**Turns a script or a story pack into a voiced, animated Premiere Pro timeline, plus Shorts and thumbnails.**
+**Turns a script or a story pack into a voiced, animated or AI-illustrated Premiere Pro timeline, plus Shorts and thumbnails.**
 
 [![Version](https://img.shields.io/github/v/tag/chhunlay/vdieo-creator?label=version&color=blue)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -10,7 +10,7 @@
 [![pycairo](https://img.shields.io/badge/pycairo-1.29-FFD43B?logo=python&logoColor=white)](https://pycairo.readthedocs.io/)
 [![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2024-9999FF?logo=adobepremierepro&logoColor=white)](https://www.adobe.com/products/premiere.html)
 
-[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Shorts and thumbnails](#shorts-and-thumbnails) · [Changelog](CHANGELOG.md)
+[Setup](#setup) · [Features](#features) · [Making a video](#making-a-video) · [story.json](#storyjson) · [Animated scenes](#animated-scenes) · [Shorts and thumbnails](#shorts-and-thumbnails) · [AI pictures](#ai-pictures) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -20,6 +20,7 @@
 - **`ytvc draft`**: a first `story.json` (one scene per sentence) and a `Shot list.txt` for the pictures.
 - **`ytvc animate`**: draws the scenes that have an `"anim"` entry as flat-vector animations timed to the voice
   (titles, icon rows, flows, comparisons, bar and pie charts, counters, a talking character, timelines, places).
+- **`ytvc imagine`**: free AI pictures made on the Mac (FLUX.1 schnell) for scenes with an `"ai"` prompt.
 - **`ytvc check`**: copies the pack into `Pack Media/` with clean names (`Scene 001.jpg`, `Chapter 1.mp3`),
   gives every picture the same size, re-encodes videos so Premiere imports them, skips character sheets and
   covers, and writes a numbered **contact sheet** for the visual check.
@@ -44,8 +45,8 @@ Tested by rebuilding *The Wrong Turn That Started WWI*: all 83 cuts within 0.3 s
 
 ```bash
 brew install ffmpeg whisper-cpp
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim]'
-.venv/bin/pytest            # 82 tests
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev,voice,anim,ai]'
+.venv/bin/pytest            # 91 tests
 ```
 
 The Inter font downloads into `fonts/` on the first build, the Kokoro voice model (~340 MB) into
@@ -86,7 +87,8 @@ story.json, else `catalog.json`, else the file's own tags; an unknown artist is 
 3. `ytvc draft "<folder>"`: `story.json` + `Shot list.txt`; Claude adds labels, sounds and music.
 4. Animated video: Claude gives scenes an `"anim"` entry ([Animated scenes](#animated-scenes)), checks
    `ytvc animate --preview` (stills in `Pack Media/Animation previews/`), then `ytvc animate` writes `Scene N.mp4`.
-5. Pictures instead: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
+5. AI pictures: Claude gives scenes an `"ai"` prompt ([AI pictures](#ai-pictures)), then `ytvc imagine "<folder>"`.
+   Own pictures: `ytvc build --placeholders "<folder>"` reviews the timing before they exist; save them as
    `Scene 1.jpg` ... in the folder.
 6. `ytvc check "<folder>"`, then `ytvc build "<folder>"`.
 7. Optional: `ytvc short "<folder>"` and `ytvc thumbnail "<folder>"` ([Shorts and thumbnails](#shorts-and-thumbnails)).
@@ -196,6 +198,28 @@ exactly as long as the scene's slot. A scene that already has a file is skipped,
   `highlight` (yellow words) to its last word, `icon` to the first icon of the animations, `mood` to surprised.
   Each run makes a new set N, earlier sets stay.
 
+## AI pictures
+
+```json
+"ai_style": "cinematic digital painting, warm light, rich detail, no text",
+"scenes": [
+  {"scene": 3, "chapter": 1, "from": "In 1650", "ai": "a goldsmith in a candle-lit London shop handing a paper receipt to a merchant"},
+  {"scene": 4, "chapter": 1, "from": "Soon the receipts", "ai": {"prompt": "merchants trading paper notes in a busy market", "seed": 7}}
+]
+```
+
+- `ytvc imagine "<folder>"` (`--only 3 4`) makes `Scene N.jpg` (1920x1080) for every scene with `"ai"`, on this Mac,
+  free: [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) (Apache-2.0, fine for YouTube),
+  4-bit copy, 9.6 GB downloaded once into `~/.cache/huggingface` (a stopped download resumes:
+  `.venv/bin/hf download dhairyashil/FLUX.1-schnell-mflux-4bit`).
+- `ai_style` is added to every prompt (default: cinematic digital painting, no text). The seed defaults to the
+  scene number; the same prompt and seed give the same picture. Every picture is noted with its seed and prompt in
+  `Pack Media/AI pictures.txt`.
+- A scene that already has a file is skipped, never replaced; give the scene a new number to redo it.
+  A scene takes `"anim"` or `"ai"`, not both. `ytvc build` moves the pictures with slow zooms and pans.
+- Describe a recurring person the same way in every prompt (age, hair, clothes); AI pictures can't keep a face
+  exactly the same from scene to scene.
+
 ## Project layout
 
 ```
@@ -211,5 +235,6 @@ ytvc/feedback.py    Claude Updater panel feedback
 ytvc/build.py       build command
 ytvc/anim/          animate: spec checks, drawing kit, icons, scene types, renderer; thumb.py thumbnails
 ytvc/short.py       vertical Shorts cut from the long video
+ytvc/imagine.py     AI pictures (FLUX.1 schnell via mflux)
 docs/superpowers/   design spec and implementation plan
 ```

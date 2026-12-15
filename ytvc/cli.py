@@ -1,9 +1,9 @@
-"""The `ytvc` command: check, listen, voice, draft, animate, build, short, thumbnail, feedback."""
+"""The `ytvc` command: check, listen, voice, draft, animate, imagine, build, short, thumbnail, feedback."""
 import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, build, draft, feedback, pack, short, story, transcript, voice
+from . import __version__, build, draft, feedback, imagine, pack, short, story, transcript, voice
 from .errors import PackError
 
 
@@ -59,6 +59,14 @@ def cmd_animate(args):
               f"{', '.join(map(str, skipped))}")
 
 
+def cmd_imagine(args):
+    written, skipped = imagine.imagine(args.folder, only=set(args.only) or None)
+    print(f"{len(written)} AI picture(s) made." + (" Next: ytvc check, then ytvc build" if written else ""))
+    if skipped:
+        print(f"  Skipped (already have a file; give the scene a new number to redo it): "
+              f"{', '.join(map(str, skipped))}")
+
+
 def cmd_build(args):
     xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders)
     print(f"Done: {xml.name}")
@@ -101,6 +109,7 @@ def main(argv=None):
                             ("voice", cmd_voice, "speak script.md with the free voice and transcribe it"),
                             ("draft", cmd_draft, "write a first story.json and shot list"),
                             ("animate", cmd_animate, "draw the scenes that have an \"anim\" entry"),
+                            ("imagine", cmd_imagine, "make free AI pictures for scenes with \"ai\""),
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
                             ("short", cmd_short, "build vertical Shorts from story.json \"shorts\""),
                             ("thumbnail", cmd_thumbnail, "make three thumbnail designs"),
@@ -113,6 +122,8 @@ def main(argv=None):
             p.add_argument("--force", action="store_true", help="transcribe again")
         if name == "voice":
             p.add_argument("--force", action="store_true", help="speak every chapter again")
+        if name == "imagine":
+            p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")
         if name == "animate":
             p.add_argument("--preview", action="store_true", help="still previews instead of videos")
             p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")

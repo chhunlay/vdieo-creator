@@ -23,6 +23,7 @@ class SceneRef:
     phrase: str
     motion: str | None = None
     anim: dict | None = None         # drawn by `ytvc animate` (see ytvc/anim/spec.py)
+    ai: dict | str | None = None     # AI picture prompt for `ytvc imagine`: "text" or {"prompt", "seed"}
 
 
 @dataclass
@@ -84,6 +85,7 @@ class Story:
     changes: list[str] = field(default_factory=list)
     shorts: list[Short] = field(default_factory=list)
     thumbnail: dict | None = None    # {"text", "highlight", "icon", "mood"} for `ytvc thumbnail`
+    ai_style: str | None = None      # style words added to every AI picture prompt
 
 
 def _make(cls, raw, where):
@@ -91,6 +93,22 @@ def _make(cls, raw, where):
         return cls(**raw)
     except TypeError as e:
         raise PackError(f"story.json {where}: {e}") from None
+
+
+def _check_ai(sc):
+    where = f"Scene {sc.scene}"
+    if sc.anim is not None:
+        raise PackError(f"{where}: give it \"anim\" or \"ai\", not both.")
+    ai = sc.ai
+    if isinstance(ai, dict):
+        extra = set(ai) - {"prompt", "seed"}
+        if extra:
+            raise PackError(f"{where}: \"ai\" doesn't use {', '.join(sorted(extra))} (use prompt, seed).")
+        if not isinstance(ai.get("seed", 0), int):
+            raise PackError(f"{where}: \"ai\" seed must be a whole number.")
+        ai = ai.get("prompt")
+    if not isinstance(ai, str) or not ai.strip():
+        raise PackError(f"{where}: \"ai\" needs a prompt (what the picture shows).")
 
 
 def _short(raw, i):
@@ -145,6 +163,7 @@ def load(path):
         changes=list(raw.get("changes", [])),
         shorts=[_short(x, i) for i, x in enumerate(raw.get("shorts", []), 1)],
         thumbnail=raw.get("thumbnail"),
+        ai_style=raw.get("ai_style"),
     )
     if "&" in st.title:
         raise PackError("The title can't contain \"&\" (Premiere import breaks): write \"and\".")
@@ -169,6 +188,8 @@ def load(path):
             raise PackError(f"Scene {sc.scene}: unknown motion \"{sc.motion}\" (use {', '.join(MOTIONS)}).")
         if sc.anim is not None:
             anim_spec.validate(sc.anim, f"Scene {sc.scene}")
+        if sc.ai is not None:
+            _check_ai(sc)
     if st.thumbnail is not None:
         anim_spec.validate_thumbnail(st.thumbnail)
     chapters = {c.n for c in st.chapters}
