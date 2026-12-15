@@ -1,4 +1,4 @@
-"""The `ytvc` command: check, listen, voice, draft, build, feedback."""
+"""The `ytvc` command: check, listen, voice, draft, animate, build, feedback."""
 import argparse
 import sys
 from pathlib import Path
@@ -44,6 +44,21 @@ def cmd_draft(args):
     print("Next: edit story.json (labels, sounds, music), then ytvc build --placeholders")
 
 
+def cmd_animate(args):
+    try:
+        from .anim import render
+    except ImportError:
+        raise PackError("Animation needs pycairo: run  .venv/bin/pip install -e \".[anim]\"") from None
+    written, skipped = render.animate(args.folder, preview=args.preview, only=set(args.only) or None)
+    if args.preview:
+        print(f"{len(written)} preview(s) in \"{pack.PACK}/{render.PREVIEWS}\"")
+        return
+    print(f"{len(written)} scene(s) animated." + (" Next: ytvc check, then ytvc build" if written else ""))
+    if skipped:
+        print(f"  Skipped (already have a file; give the scene a new number to redo it): "
+              f"{', '.join(map(str, skipped))}")
+
+
 def cmd_build(args):
     xml, warnings = build.build(args.folder, args.library, placeholders=args.placeholders)
     print(f"Done: {xml.name}")
@@ -64,6 +79,7 @@ def main(argv=None):
                             ("listen", cmd_listen, "transcribe the chapter voiceovers"),
                             ("voice", cmd_voice, "speak script.md with the free voice and transcribe it"),
                             ("draft", cmd_draft, "write a first story.json and shot list"),
+                            ("animate", cmd_animate, "draw the scenes that have an \"anim\" entry"),
                             ("build", cmd_build, "build the next <title> vN.xml from story.json"),
                             ("feedback", cmd_feedback, "show the newest Premiere markers / edits")):
         p = sub.add_parser(name, help=help_)
@@ -74,6 +90,9 @@ def main(argv=None):
             p.add_argument("--force", action="store_true", help="transcribe again")
         if name == "voice":
             p.add_argument("--force", action="store_true", help="speak every chapter again")
+        if name == "animate":
+            p.add_argument("--preview", action="store_true", help="still previews instead of videos")
+            p.add_argument("--only", type=int, nargs="*", default=[], help="scene numbers to do")
         if name == "build":
             p.add_argument("--library", type=Path, default=build.DEFAULT_LIBRARY)
             p.add_argument("--placeholders", action="store_true", help="placeholder cards for missing scenes")
